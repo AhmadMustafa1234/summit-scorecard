@@ -69,7 +69,7 @@ Also still open for Phase 0: the job-posting stack check (Ahmad), deciding wheth
 
 ## Open questions for Ahmad
 
-- **Synoptic Data Open Access** gives free API access with a .edu email, which may include Camp Muir. Do you want to sign up with your Drexel address? It needs you to accept their terms.
+- **Synoptic:** trial account set up 2026-12-21, and live Camp Muir data verified (see DATA_SOURCES). The trial only covers the last 7 days. Ahmad to email support@synopticdata.com asking to move to Open Access. Camp Muir wind reads 0.0 for all of 2026-12-14..20, probably an iced sensor.
 - **Public deploy by week 3:** GitHub Pages needs a public repo on the free plan. Options: make the repo public, or host a static site elsewhere for free (Cloudflare Pages, Netlify). Your call. Nothing is published yet.
 - **Exercise still open:** the primary key for NWS gridpoint `temperature.values`. Now answered by `stg_forecasts_nws`, so check whether your answer matches the model's key.
 - Please change your GitHub password if you haven't. It was typed in chat.

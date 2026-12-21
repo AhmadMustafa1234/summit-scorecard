@@ -106,9 +106,15 @@ What this means, honestly:
 Ways to get the data:
 1. **NWAC API:** by request to forecasters@nwac.us. A draft email is in `docs/drafts/nwac_api_request.md` for Ahmad to send. Status: **not requested**.
 2. **NWAC portal CSV downloads:** allowed for manual backfill, by year and station. NWAC asks that the portal not be scraped. Status: **unverified**. Next step: Ahmad downloads one Camp Muir season by hand so we can see the columns.
-3. **Synoptic Data (MesoWest):** its Open Access program gives free API access to students at US universities for short-term research and coursework, with a .edu email required. Ahmad's Drexel address may qualify. Whether NWAC stations are included in the free tier is **unknown**. Status: **not signed up**, Ahmad's call.
+3. **Synoptic Data (MesoWest):** account created 2026-12-21 with Ahmad's Drexel address as a **Weather API trial**. The token lives in the `SYNOPTIC_TOKEN` env var and is never committed. Verified by calls on 2026-12-21:
+   - NWAC stations are served (network id 37): MU101 Camp Muir 10,110 ft, SUN69 Sunrise Upper 6,880 ft, PVC54 Paradise 5,400 ft, PVW54 Paradise Wind 5,380 ft, MTB50 Pan Dome 5,020 ft, MTB42 Heather Meadows 4,210 ft. Camp Muir's record starts 2006-10-07.
+   - Endpoint `https://api.synopticdata.com/v2/stations/timeseries`, `vars=air_temp,wind_speed,wind_gust`, `units=metric`, `obtimezone=UTC`. Reports are hourly on the hour.
+   - **The trial only serves the last ~7 days.** Requests for 2024-01, 2025-12, 2026-06 and 2026-12-08 were refused ("does not have access to the requested history"). Backfill needs Open Access or NWAC.
+   - **Camp Muir wind is 0.0 for every hour from 2026-12-14 to 2026-12-20** while temperature varies and Sunrise and Pan Dome report real wind. That looks like an iced or failed anemometer, not calm air. Cause **unknown**. Zero winds will need a data test and a known-gaps entry like Mount Washington's.
+   - PVC54 Paradise returns no wind at all; PVW54 is the wind station there.
+   - Status: **trial working**. Next: ask Synoptic to move the account to Open Access (support@synopticdata.com), which is what would allow history.
 4. Not to use: an unofficial `nwac` Python package on GitHub that downloads portal data. NWAC asks people not to scrape the portal, so we won't.
 
-Gate status: (1) Cascades observations: **open**, with a likely path through Camp Muir. (2) Free-air forecasts at 700 to 600 hPa: **live collection running since 2026-12-21. Backfill blocked**, since Open-Meteo Previous Runs has no pressure levels at lead offsets.
+Gate status: (1) Cascades observations: **open**. Live Camp Muir data is verified through Synoptic, but there is no history yet and its winter wind sensor reads zero. (2) Free-air forecasts at 700 to 600 hPa: **live collection running since 2026-12-21. Backfill blocked**, since Open-Meteo Previous Runs has no pressure levels at lead offsets.
 
 ## Not yet checked
