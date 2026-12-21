@@ -21,12 +21,12 @@ from pathlib import Path
 
 import httpx
 
-from pipeline.collect_forecasts import fetch_text
+from pipeline.collect_forecasts import LOCATIONS, fetch_text
 
 RAW_DIR = Path("data/raw/iem_asos")
 
 # IEM station ids drop the leading K of the ICAO id (KMWN -> MWN).
-STATIONS = ["MWN"]
+STATIONS = sorted({location["obs_station"] for location in LOCATIONS.values() if location["obs_station"]})
 
 # tmpf: air temperature (F). sknt: sustained wind (knots). gust: gust (knots).
 # p01i: precipitation in the past hour (inches). "M" means missing, "T" trace.

@@ -52,3 +52,27 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 
 - Alternatives: one file per collection run; monthly files.
 - Reason: the file name is the grain, so a missing file is a visible gap. Backfill uses one request per station for the whole missing range, then splits it by day. Only finished UTC days are saved, so a partial day never gets frozen in a file. 2024-01-01 is before the Open-Meteo backfill starts, so every backfilled forecast has observations to compare against.
+
+## 2026-12-21: Claude writes the SQL models (changes the brief's ownership rule)
+
+- Alternatives: Ahmad writes the staging-to-marts SQL with hints, as the brief says.
+- Reason: Ahmad asked for it on 2026-12-21. To keep the brief's goal (he can defend every line), the SQL is plain and commented, and `docs/SQL_WALKTHROUGH.md` has questions to check his understanding. The "if I can't explain a file, we stop" rule still applies.
+
+## 2026-12-21: Plain SQL files run by a small Python runner, laid out like dbt
+
+- Alternatives: dbt-duckdb.
+- Reason: fewer concepts to learn first (no Jinja, profiles or ref()). Files follow dbt conventions (staging/, marts/, one model per file, tests as queries that return bad rows), so moving to dbt later is mechanical. Revisit after the Washington job-posting check. If dbt shows up often, migrating is a good learning exercise.
+
+## 2026-12-21: Long format, standard units, UTC everywhere
+
+- Alternatives: wide tables per source; keep each source's units.
+- Reason: one shape (variable, level, value) lets every source join to observations the same way. Units are converted once, in staging (°C, km/h, mm), and a data test fails if a source changes units. Every connection sets TimeZone = 'UTC', because DuckDB otherwise shows and casts times in the laptop's zone, and a test proves it.
+
+## 2026-12-21: Observations rounded to the nearest hour
+
+- Alternatives: truncate to the hour; interpolate between reports.
+- Reason: METARs go out at about :50 to :55 and describe the top of the next hour. Rounding is the simplest rule that matches them to hourly forecasts. If two reports round to the same hour, the closer one wins.
+
+## 2026-12-21: Keep backfill and daily pulls apart in the scorecard (`dataset` column)
+
+- Reason: the backfill's lead is "N x 24 h before valid time, from Open-Meteo's run time". Ours is "hours since we fetched". Mixing them would blur both.

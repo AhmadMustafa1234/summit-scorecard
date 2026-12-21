@@ -12,6 +12,7 @@ script exits with code 1 so the scheduled run is marked failed.
 Run:  NWS_CONTACT=you@example.com uv run python -m pipeline.collect_forecasts
 """
 
+import csv
 import datetime as dt
 import gzip
 import json
@@ -23,12 +24,19 @@ from pathlib import Path
 import httpx
 
 RAW_DIR = Path("data/raw")
+LOCATIONS_CSV = Path("data/reference/locations.csv")
 
-LOCATIONS = {
-    "mount_washington": {"lat": 44.2706, "lon": -71.3033},
-    "mount_baker": {"lat": 48.7767, "lon": -121.8144},
-    "mount_rainier": {"lat": 46.8529, "lon": -121.7604},
-}
+
+def load_locations(path: Path = LOCATIONS_CSV) -> dict[str, dict]:
+    """Locations keyed by name, from the one reference file both Python and SQL use."""
+    with path.open() as file:
+        return {
+            row["location"]: {"lat": float(row["lat"]), "lon": float(row["lon"]), "obs_station": row["obs_station"]}
+            for row in csv.DictReader(file)
+        }
+
+
+LOCATIONS = load_locations()
 
 OPEN_METEO_MODELS = ["gfs_seamless", "ecmwf_ifs025", "gem_seamless"]
 PRESSURE_LEVELS_HPA = [850, 800, 700, 600]

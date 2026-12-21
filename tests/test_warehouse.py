@@ -1,0 +1,181 @@
+"""Tests for the SQL models, run on tiny hand-made raw files.
+
+Each test writes a small project folder (reference files and raw data),
+builds the warehouse from it in memory, and checks one rule that would
+otherwise break silently: interval expansion, hour rounding, unit
+conversion, negative leads, unit switches, time zones.
+"""
+
+import gzip
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from pipeline.build_warehouse import build, connect, run_data_tests
+
+REPO = Path(__file__).resolve().parent.parent
+SQL_DIR = REPO / "sql"
+ISSUED = "2026-12-20T12:00:00+00:00"
+
+
+def write_gz(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(gzip.compress(text.encode()))
+
+
+def wrapped(response: dict) -> str:
+    return json.dumps({"fetched_at_utc": ISSUED, "url": "https://example", "response": response})
+
+
+def nws_response(temperature_values, unit="wmoUnit:degC"):
+    return {"properties": {
+        "updateTime": ISSUED,
+        "temperature": {"uom": unit, "values": temperature_values},
+        "windSpeed": {"uom": "wmoUnit:km_h-1", "values": []},
+        "windGust": {"uom": "wmoUnit:km_h-1", "values": []},
+        "probabilityOfPrecipitation": {"uom": "wmoUnit:percent", "values": []},
+    }}
+
+
+def open_meteo_response(times, temperatures):
+    return {
+        "hourly_units": {"time": "iso8601", "temperature_2m_gfs_seamless": "°C"},
+        "hourly": {"time": times, "temperature_2m_gfs_seamless": temperatures},
+    }
+
+
+def previous_runs_response(times, temperatures):
+    return {
+        "hourly_units": {"time": "iso8601", "temperature_2m_previous_day1": "°C"},
+        "hourly": {"time": times, "temperature_2m_previous_day1": temperatures},
+    }
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    """A minimal project with one file per source. Tests overwrite what they need.
+    The build reads paths relative to the current folder, so we move into it."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "data/reference").mkdir(parents=True)
+    shutil.copy(REPO / "data/reference/locations.csv", tmp_path / "data/reference/locations.csv")
+    (tmp_path / "data/reference/known_gaps.csv").write_text("station,gap_start,gap_end,reason\n")
+    raw = tmp_path / "data/raw"
+    write_gz(raw / "iem_asos/MWN/2026-12-20.csv.gz", "station,valid,tmpf,sknt,gust,p01i\nMWN,2026-12-20 12:53,32.00,10.00,M,M\n")
+    write_gz(raw / "nws/mount_washington/2026-12-20.json.gz",
+             wrapped(nws_response([{"validTime": "2026-12-20T13:00:00+00:00/PT1H", "value": 0.0}])))
+    write_gz(raw / "open_meteo/mount_washington/2026-12-20.json.gz",
+             wrapped(open_meteo_response(["2026-12-20T13:00"], [1.0])))
+    write_gz(raw / "open_meteo_previous_runs/mount_washington/gfs_seamless/2026-11.json.gz",
+             wrapped(previous_runs_response(["2026-11-01T00:00"], [1.0])))
+    return tmp_path
+
+
+def build_from(project: Path):
+    connection = connect(":memory:")
+    build(connection, SQL_DIR)
+    return connection
+
+
+def rows(connection, query):
+    return connection.execute(query).fetchall()
+
+
+def test_nws_interval_is_expanded_to_one_row_per_hour(project):
+    write_gz(project / "data/raw/nws/mount_washington/2026-12-20.json.gz", wrapped(nws_response([
+        {"validTime": "2026-12-20T13:00:00+00:00/PT5H", "value": -3.0},
+        {"validTime": "2026-12-20T18:00:00+00:00/P1DT2H", "value": -4.0},
+    ])))
+    connection = build_from(project)
+    result = rows(connection, "select value, count(*), min(valid_at), max(valid_at) from stg_forecasts_nws group by value order by value desc")
+    (v1, n1, first1, last1), (v2, n2, _, last2) = result
+    assert (v1, n1, first1.hour, last1.hour) == (-3.0, 5, 13, 17)
+    assert (v2, n2, last2.day, last2.hour) == (-4.0, 26, 21, 19)
+
+
+def test_observation_is_rounded_to_nearest_hour_and_converted(project):
+    write_gz(project / "data/raw/iem_asos/MWN/2026-12-20.csv.gz", "\n".join([
+        "station,valid,tmpf,sknt,gust,p01i",
+        "MWN,2026-12-20 12:53,32.00,10.00,M,T",
+        "MWN,2026-12-20 14:20,50.00,M,M,0.10",
+    ]) + "\n")
+    connection = build_from(project)
+    result = dict(((str(hour.time()), variable), round(value, 3)) for hour, variable, value in
+                  rows(connection, "select observed_hour, variable, value from stg_observations"))
+    assert result == {
+        ("13:00:00", "temperature"): 0.0,        # 32 °F, 12:53 rounds up to 13:00
+        ("13:00:00", "wind_speed"): 18.52,       # 10 kt
+        ("13:00:00", "precipitation"): 0.1,      # trace kept as 0.1 mm
+        ("14:00:00", "temperature"): 10.0,       # 50 °F, 14:20 rounds down to 14:00
+        ("14:00:00", "precipitation"): 2.54,     # 0.10 in
+    }                                            # "M" values are dropped
+
+
+def test_two_reports_in_one_hour_keep_the_closest(project):
+    write_gz(project / "data/raw/iem_asos/MWN/2026-12-20.csv.gz", "\n".join([
+        "station,valid,tmpf,sknt,gust,p01i",
+        "MWN,2026-12-20 12:40,41.00,M,M,M",
+        "MWN,2026-12-20 12:56,50.00,M,M,M",
+    ]) + "\n")
+    connection = build_from(project)
+    assert rows(connection, "select value from stg_observations") == [(10.0,)]
+    assert run_data_tests(connection, SQL_DIR) == {}
+
+
+def test_values_valid_before_issue_time_are_not_forecasts(project):
+    write_gz(project / "data/raw/open_meteo/mount_washington/2026-12-20.json.gz", wrapped(
+        open_meteo_response(["2026-12-20T11:00", "2026-12-20T12:00", "2026-12-21T12:00"], [1.0, 2.0, 3.0])))
+    connection = build_from(project)
+    result = rows(connection, "select value, lead_days from fct_forecasts where dataset = 'daily_pull' and source = 'open_meteo' order by value")
+    assert result == [(2.0, 0), (3.0, 1)]
+
+
+def test_pair_error_is_forecast_minus_observed(project):
+    connection = build_from(project)
+    result = rows(connection, "select source, forecast_value, observed_value, error from fct_forecast_observation_pairs where variable = 'temperature' order by source")
+    assert result == [("nws", 0.0, 0.0, 0.0), ("open_meteo", 1.0, 0.0, 1.0)]
+
+
+def test_source_switching_units_fails_a_data_test(project):
+    write_gz(project / "data/raw/nws/mount_washington/2026-12-20.json.gz", wrapped(nws_response(
+        [{"validTime": "2026-12-20T13:00:00+00:00/PT1H", "value": 32.0}], unit="wmoUnit:degF")))
+    failures = run_data_tests(build_from(project), SQL_DIR)
+    assert list(failures) == ["forecast_units_expected"]
+
+
+def test_unrecognised_open_meteo_series_fails_a_data_test(project):
+    response = open_meteo_response(["2026-12-20T13:00"], [1.0])
+    response["hourly"]["snow_depth_gfs_seamless"] = [0.5]
+    response["hourly_units"]["snow_depth_gfs_seamless"] = "m"
+    write_gz(project / "data/raw/open_meteo/mount_washington/2026-12-20.json.gz", wrapped(response))
+    failures = run_data_tests(build_from(project), SQL_DIR)
+    assert "open_meteo_series_recognised" in failures
+
+
+def test_impossible_observation_fails_a_data_test(project):
+    write_gz(project / "data/raw/iem_asos/MWN/2026-12-20.csv.gz",
+             "station,valid,tmpf,sknt,gust,p01i\nMWN,2026-12-20 12:53,150.00,M,M,M\n")
+    failures = run_data_tests(build_from(project), SQL_DIR)
+    assert list(failures) == ["observations_within_physical_limits"]
+
+
+def test_unlisted_gap_fails_and_listed_gap_passes(project):
+    write_gz(project / "data/raw/iem_asos/MWN/2026-12-20.csv.gz", "\n".join([
+        "station,valid,tmpf,sknt,gust,p01i",
+        "MWN,2026-12-20 00:53,32.00,M,M,M",
+        "MWN,2026-12-20 10:53,32.00,M,M,M",
+    ]) + "\n")
+    assert list(run_data_tests(build_from(project), SQL_DIR)) == ["unexplained_observation_gaps"]
+    with (project / "data/reference/known_gaps.csv").open("a") as file:
+        file.write("MWN,2026-12-20T01:00:00+00:00,2026-12-20T11:00:00+00:00,test gap\n")
+    assert run_data_tests(build_from(project), SQL_DIR) == {}
+
+
+def test_late_evening_utc_observation_counts_on_its_utc_day(project):
+    # 23:53 UTC rounds to 00:00 the next UTC day. Under a US session time zone
+    # a date cast would put it on the 20th; the build forces UTC.
+    write_gz(project / "data/raw/iem_asos/MWN/2026-12-20.csv.gz",
+             "station,valid,tmpf,sknt,gust,p01i\nMWN,2026-12-20 23:53,32.00,M,M,M\n")
+    connection = build_from(project)
+    assert rows(connection, "select cast(observed_hour as date) from stg_observations") == [(__import__("datetime").date(2026, 12, 21),)]

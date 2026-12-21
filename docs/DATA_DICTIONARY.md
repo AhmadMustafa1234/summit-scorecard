@@ -17,8 +17,61 @@
 - Grain: one file per (station, UTC observation date). Only finished days are saved. A day with no reports gets no file (a gap, not an empty file).
 - Columns, exactly as IEM returns them: `station`, `valid` (UTC, "YYYY-MM-DD HH:MM"), `tmpf` (°F), `sknt` (knots), `gust` (knots), `p01i` (inches in the past hour). `M` = missing, `T` = trace.
 
-No tables exist yet. Per the brief, tables are designed only after we have looked at the raw responses in `data/raw/phase0/`.
+`data/raw/open_meteo_previous_runs/<location>/<model>/<YYYY-MM>.json.gz`, written by `pipeline/backfill_open_meteo.py`.
 
-Planned grains, from the brief (not built yet):
-- Forecast: (source, model, location, issued_at or lead_time, valid_time, variable)
-- Observation: (station, observed_at, variable)
+- Grain: one file per (location, model, finished calendar month). Same wrapper as the daily files. Series are named `<variable>_previous_day<N>`, N = 1..7.
+
+## Reference files (hand-maintained)
+
+- `data/reference/locations.csv`: one row per summit. `location`, `lat`, `lon`, `summit_elevation_m`, `obs_station` (IEM id, blank if none yet), `obs_station_elevation_m`. Read by both the Python collectors and SQL.
+- `data/reference/known_gaps.csv`: observation gaps over 6 hours that a person has reviewed. `station`, `gap_start`, `gap_end` (UTC, the last report before and the first after), `reason`.
+
+## Warehouse tables (`data/warehouse.duckdb`, rebuilt by `make build`, not committed)
+
+Standard units everywhere: temperature °C, wind km/h, precipitation mm (past hour), precipitation probability %, geopotential height m. All timestamps are UTC (`TIMESTAMPTZ`).
+
+### stg_locations
+`data/reference/locations.csv` as a table. Key: `location`.
+
+### stg_observations
+Key: (`station`, `observed_hour`, `variable`).
+
+| column | meaning |
+|---|---|
+| station | IEM station id, e.g. MWN |
+| observed_hour | report time rounded to the nearest whole hour |
+| observed_at | actual report time |
+| variable | temperature, wind_speed, wind_gust, precipitation |
+| value | in standard units. Trace precipitation = 0.1 mm |
+
+### stg_forecasts_open_meteo (daily pulls)
+Key: (`location`, `model`, `issued_at`, `level`, `variable`, `valid_at`). `issued_at` = when we fetched it. `lead_hours` = valid_at − issued_at. `level` = surface or e.g. 800hPa. Also `unit`, `series_name` (as received).
+
+### stg_forecasts_open_meteo_previous_runs (backfill)
+Key: (`location`, `model`, `lead_days`, `level`, `variable`, `valid_at`). No issue time.
+
+### stg_forecasts_nws
+Key: (`location`, `issued_at`, `variable`, `valid_at`). `issued_at` = NWS updateTime. Intervals expanded to one row per hour. Variables: temperature, wind_speed, wind_gust, precipitation_probability.
+
+### fct_forecasts
+All forecasts in one shape. Key: (`source`, `dataset`, `location`, `model`, `level`, `variable`, `issued_at`, `lead_days`, `valid_at`).
+- `source`: open_meteo or nws. `dataset`: previous_runs (backfill) or daily_pull.
+- `lead_days`: for daily pulls, floor(lead_hours / 24). For the backfill, N from `previous_dayN`. These differ slightly in meaning, which is why `dataset` is kept.
+- Negative leads are dropped.
+
+### fct_forecast_observation_pairs
+`fct_forecasts` rows that have an observation at the same location (through `stg_locations.obs_station`), hour and variable. Adds `station`, `forecast_value`, `observed_value`, `error` = forecast − observed.
+
+### mart_scorecard
+Key: (`source`, `dataset`, `model`, `location`, `variable`, `level`, `lead_days`). Temperature and wind only.
+- `n_pairs` (hours), `n_days` (distinct UTC days, the more honest sample size), `first_day`, `last_day`.
+- `bias` (mean error), `mae`, `rmse`, in standard units, rounded to 0.01.
+
+## Data tests (`sql/tests/`, run by `make build`)
+
+Each returns the rows breaking a rule. Zero rows = pass.
+- `unique_observation_keys`, `unique_forecast_keys`: no duplicates.
+- `observations_within_physical_limits`: temperature -55..35 °C, wind 0..400 km/h, precipitation 0..150 mm/h.
+- `forecast_units_expected`: every source's unit is the one staging assumes.
+- `open_meteo_series_recognised`: every Open-Meteo series parsed into variable, level and model.
+- `unexplained_observation_gaps`: gaps over 6 h not listed in `known_gaps.csv`.

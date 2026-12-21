@@ -1,0 +1,4 @@
+location,lat,lon,summit_elevation_m,obs_station,obs_station_elevation_m
+mount_washington,44.2706,-71.3033,1917,MWN,1910
+mount_baker,48.7767,-121.8144,3286,,
+mount_rainier,46.8529,-121.7604,4392,,
