@@ -127,6 +127,22 @@ def load(connection) -> dict:
             order by valid_at, correction
             """,
         ),
+        "extended_scores": query(
+            connection,
+            """
+            select variable, lead_days, candidate as model, mae, n_hours, first_day, last_day
+            from mart_matched_scores
+            where location = 'mount_washington' and comparison = 'models_extended'
+            """,
+        ),
+        "extended_differences": query(
+            connection,
+            """
+            select variable, lead_days, candidate_a, candidate_b, better
+            from mart_matched_differences
+            where location = 'mount_washington' and comparison = 'models_extended'
+            """,
+        ),
         "leads": query(
             connection,
             """
@@ -343,6 +359,96 @@ year-long summaries are published here; the hourly station data stays private un
 
 
 # ---------- page ----------
+
+ALL_MODEL_NAMES = {
+    "gfs_seamless": "GFS (US)",
+    "ecmwf_ifs025": "ECMWF (Europe)",
+    "gem_seamless": "GEM (Canada)",
+    "jma_seamless": "JMA (Japan)",
+    "icon_seamless": "ICON (Germany)",
+    "cma_grapes_global": "CMA (China)",
+    "ukmo_seamless": "UKMO (UK)",
+    "ncep_nbm_conus": "NBM (US blend)",
+    "ecmwf_aifs025_single": "AIFS (ECMWF's AI model)",
+}
+# Beyond 4 days, CMA's archive stops reaching that far after August 2025, so the
+# window every model covers shrinks to half a year of spring and summer.
+EXTENDED_LEADS = (1, 4)
+
+
+def extended_section(scores: list[dict], differences: list[dict]) -> str:
+    """Every backfilled model on the hours they all cover, as forecast."""
+    models = sorted({r["model"] for r in scores})
+    if len(models) <= len(MODELS):
+        return ""
+    mae = {(r["model"], r["variable"], r["lead_days"]): r["mae"] for r in scores}
+    winner = {(r["variable"], r["lead_days"], r["candidate_a"], r["candidate_b"]): r["better"] for r in differences}
+
+    def clear_best(variable: str, lead: int) -> tuple[str, bool]:
+        ranked = sorted((mae[(m, variable, lead)], m) for m in models if (m, variable, lead) in mae)
+        best, runner_up = ranked[0][1], ranked[1][1]
+        a, b = sorted((best, runner_up))
+        return best, winner.get((variable, lead, a, b)) == best
+
+    columns = [(variable, lead) for variable in ("temperature", "wind_speed") for lead in EXTENDED_LEADS]
+    others = [
+        v
+        for (m, var, lead), v in mae.items()
+        if var == "wind_speed" and m != "ncep_nbm_conus" and lead in EXTENDED_LEADS
+    ]
+    nbm_values = [mae[key] for lead in EXTENDED_LEADS if (key := ("ncep_nbm_conus", "wind_speed", lead)) in mae]
+    nbm_paragraph = (
+        f"""<p>One result stands out. NOAA's National Blend of Models (NBM) missed the summit wind by only
+{min(nbm_values):.0f} to {max(nbm_values):.0f} km/h, with almost no bias, while every other model missed by
+{min(others):.0f} to {max(others):.0f}. The NBM isn't a single raw model: NOAA blends many models and adjusts
+them against observations, which is close to what my correction does, and the National Weather Service builds
+its forecasts on it. ECMWF's AI model landed in the middle of the pack.</p>"""
+        if nbm_values and others
+        else ""
+    )
+    bests = {column: clear_best(*column) for column in columns}
+    body = []
+    order = sorted(models, key=lambda m: mae.get((m, "wind_speed", 1), 99))
+    for model in order:
+        cells = []
+        for variable, lead in columns:
+            value = mae.get((model, variable, lead))
+            if value is None:
+                cells.append("<td>–</td>")
+                continue
+            best, clear = bests[(variable, lead)]
+            text = f"{value:.1f}" if variable == "temperature" else f"{value:.0f}"
+            if model == best:
+                text = f"<strong>{text}</strong>" if clear else f"{text}*"
+            cells.append(f"<td>{text}</td>")
+        body.append(f"<tr><th scope='row'>{ALL_MODEL_NAMES.get(model, model)}</th>{''.join(cells)}</tr>")
+    window = [r for r in scores if r["variable"] == "temperature" and r["lead_days"] == 1][0]
+    heads = "".join(f"<th scope='col'>{lead} day{'s' if lead > 1 else ''}</th>" for _, lead in columns)
+    return f"""<section aria-labelledby="extended">
+<h2 id="extended">{len(models)} models, one summit</h2>
+<p>The three models above are the ones I collect every day. Open-Meteo also keeps past forecasts from
+{len(models) - len(MODELS)} more, including ECMWF's new AI model, so I scored all of them on the hours they all
+cover. Some archives only start in 2025, so this is a shorter, more recent window than the rest of the page.</p>
+{nbm_paragraph}
+<div class="scroll">
+<table class="compact extended">
+<thead>
+<tr><th scope="col" rowspan="2">Model</th>
+<th scope="colgroup" colspan="{len(EXTENDED_LEADS)}">Temperature error (°C)</th>
+<th scope="colgroup" colspan="{len(EXTENDED_LEADS)}">10 m wind error (km/h)</th></tr>
+<tr>{heads}</tr>
+</thead>
+<tbody>{"".join(body)}</tbody>
+</table>
+</div>
+<p class="note">Typical error (mean absolute error) as forecast, no correction, at Mount Washington, by days
+ahead. {window["first_day"]:%B %Y} to {window["last_day"]:%B %Y}, the window every model covers. Sorted by wind
+error 1 day ahead. Bold: best in its column and clearly better than the runner-up after week-by-week
+resampling. An asterisk means best, but not clearly ahead of the next model. Beyond 4 days ahead one archive
+stops in August 2025, leaving too short a window to rank fairly, so the table stops at 4. Every raw model's
+10 m wind is far too low here (see above); the NBM is the exception because it's already adjusted. Table:
+<code>mart_matched_scores</code>, comparison <code>models_extended</code>.</p>
+</section>"""
 
 
 def storm_section(rows: list[dict]) -> str:
@@ -609,6 +715,8 @@ higher-level forecasts every day in December 2026, so that comparison is coming.
 {table(["Model", "Variable", "Days ahead", "Error", "Hours"], lead_rows, "Show the numbers")}
 </section>
 
+{extended_section(data.get("extended_scores", []), data.get("extended_differences", []))}
+
 {camp_muir_section(data.get("camp_muir"))}
 
 <section aria-labelledby="method">
@@ -701,6 +809,8 @@ table { border-collapse: collapse; margin-top: 0.5rem; }
 th, td { text-align: left; padding: 0.2rem 1rem 0.2rem 0; border-bottom: 1px solid var(--rule); }
 th { font-weight: 600; }
 .plain { padding-left: 1.1rem; }
+.scroll { overflow-x: auto; }
+.extended th[scope="colgroup"] { text-align: center; }
 .storm-observed { fill: none; stroke: var(--ink); stroke-width: 2.5; }
 .storm-raw { fill: none; stroke: var(--s1); stroke-width: 2; stroke-dasharray: 5 4; }
 .storm-corrected { fill: none; stroke: var(--s1); stroke-width: 2; }

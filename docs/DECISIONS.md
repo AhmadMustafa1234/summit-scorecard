@@ -187,3 +187,10 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 - Backfill only (`EXTRA_PREVIOUS_RUNS_MODELS`), Mount Washington only; daily collection stays at the three core models. Estimated load about 2,500 weighted calls, inside Open-Meteo's free limits.
 - `is_core_model` (macros.sql) keeps the existing comparisons and corrections on GFS, ECMWF and GEM over their full history. The extra models go to a new `models_extended` comparison, matched over the window every model covers (from about 2025-02), so a late-starting model can't shrink the main results.
 - Corrections stay core-only: the extra models lack a full 2024 training year.
+
+## 2026-12-21: Extended comparison results and what the page shows
+
+- Download finished (158 months, no failures; some requests hung for minutes on Open-Meteo's side, hence the 90 s timeout).
+- NOAA's NBM misses the summit wind by 17-21 km/h with almost no bias (1 and 4 days ahead); every raw model misses by 37-53 km/h. The gap to the runner-up is 20-29 km/h, with intervals far from 0. The NBM is post-processed against observations, so it already does roughly what our correction does. For temperature it ties GFS 1 day ahead and is clearly best 4 days ahead. ECMWF's AI model (AIFS) sits mid-pack.
+- The page table shows 1 and 4 days ahead only: beyond 4 days, CMA's archive stops reaching that far after August 2025, so the shared window shrinks to half a year of spring and summer. Bold only where the bootstrap says the best is clearly ahead; asterisk where it isn't.
+- Follow-up worth considering (not done): add the NBM to daily collection and the outlook, since it's the best summit wind forecast measured.

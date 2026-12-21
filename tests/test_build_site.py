@@ -123,3 +123,22 @@ def test_storm_section_reports_measured_forecast_and_corrected():
     section = storm_section(rows)
     assert "averaged 150 km/h" in section and "said 40 km/h" in section and "said 100" in section
     assert "noon" in section and "midnight" in section
+
+
+def test_extended_section_bolds_only_a_clear_winner():
+    from pipeline.build_site import extended_section
+
+    models = ["gfs_seamless", "ecmwf_ifs025", "gem_seamless", "icon_seamless"]
+    scores = [
+        {"model": m, "variable": v, "lead_days": lead, "mae": 1.0 + i, "n_hours": 5000,
+         "first_day": dt.date(2025, 3, 1), "last_day": dt.date(2026, 11, 30)}
+        for i, m in enumerate(models)
+        for v in ("temperature", "wind_speed")
+        for lead in (1, 4)
+    ]  # fmt: skip
+    assert extended_section([s for s in scores if s["model"] != "icon_seamless"], []) == ""
+    # GFS is best everywhere; clearly ahead of ECMWF only for temperature 1 day ahead.
+    differences = [{"variable": "temperature", "lead_days": 1, "candidate_a": "ecmwf_ifs025",
+                    "candidate_b": "gfs_seamless", "better": "gfs_seamless"}]  # fmt: skip
+    section = extended_section(scores, differences)
+    assert section.count("<strong>") == 1 and section.count("1.0*") == 1 and "4 models, one summit" in section
