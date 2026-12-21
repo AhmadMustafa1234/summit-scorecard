@@ -99,7 +99,7 @@ Nothing half-done. Both backfills finished, and `make build` passes all data tes
 
 Each layer is finished, tested and published before the next.
 1. ~~Data-quality flags~~ (done 2026-12-21: 3 of 51,303 readings flagged, results unchanged).
-2. Precipitation and seasonal scoring: did it snow when forecast (hit rate, false alarms, Brier score), and is the forecast worse in winter?
+2. Seasonal scoring (is the forecast worse in winter?), then precipitation. **Precipitation is blocked:** KMWN's hourly precipitation is fake zeros (DECISIONS 2026-12-21). Next, check the 6-hour groups in the raw METAR text once IEM is reachable again.
 3. More models from Open-Meteo's archive (ICON, UKMO and others, if their history covers 2024): cheap, and makes the scorecard far more complete.
 4. NWS scoring, once a few weeks of daily pulls exist. It's the forecast most climbers read.
 5. Planner page: pick a summit day, see every forecast and a realistic range built from past errors.
@@ -107,7 +107,7 @@ Each layer is finished, tested and published before the next.
 
 ## Next 3 tasks
 
-1. Precipitation and seasonal scoring (roadmap 2).
+1. Seasonal scoring (roadmap 2). Then check the METAR 6-hour precipitation groups once IEM is back.
 2. Watch the first scheduled runs (2026-12-22 onward) for 7 clean days. Note: on 2026-12-21 ~19:20 UTC the Iowa Environmental Mesonet was unreachable (also from Ahmad's Mac), so the manual collect run failed on observations. The collector re-requests the last 7 days, so this should heal by itself. Check that 2026-12-20/21 KMWN files appear.
 3. Ahmad: read the results page and rewrite its text in your own words (`pipeline/build_site.py`, the `render` function). It's a first-person draft. Then the Cascades data gate: wait for replies (follow up about 2027-01-10) and download one Camp Muir season CSV by hand.
 

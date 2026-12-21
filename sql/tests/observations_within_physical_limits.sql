@@ -11,4 +11,3 @@ from stg_observations
 where
     (variable = 'temperature' and value not between -55 and 35)
     or (variable in ('wind_speed', 'wind_gust') and value not between 0 and 400)
-    or (variable = 'precipitation' and value not between 0 and 150)

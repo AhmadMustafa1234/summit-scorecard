@@ -48,7 +48,7 @@ Evidence for each claim is a file in `data/raw/phase0/`, produced by `make probe
 - History depth: the IEM station record says the archive starts 1972-12-31, but it has holes (2005-01-15 returned no rows).
 - 2024-01-01 to 2026-12-20 checked month by month, routine hourly reports (`report_type=3`): 90 to 100% of hours present every month (lowest 2025-04 and 2026-02 at about 90%). Missing temperature or wind values within present reports: 0 to 1 a month.
 - **Gap found: 2026-12-20 has no routine reports at all** (checked 2026-12-21 03:27 UTC). Reports resume 2026-12-21 02:50 UTC.
-- `p01i` (hourly precipitation) is collected, but the Mount Washington gauge is known to under-catch blowing snow. Treat precipitation occurrence there as low confidence until we check it.
+- **`p01i` (hourly precipitation) is unusable at KMWN: it is 0.00 in every report from 2024-01 to 2026-12** (checked 2026-12-21). The summit's METARs carry no hourly precipitation amount, so IEM reports zero. It stays in the raw files but is not loaded. Next to check: the 6-hour (`6RRRR`) and 24-hour (`7RRRR`) precipitation groups in the raw METAR text (IEM `data=metar`). That check was blocked on 2026-12-21 because IEM was unreachable. Even with real amounts, the gauge under-catches blowing snow, so precipitation occurrence will be low confidence.
 - Status: **verified**. Daily collection and a backfill from 2024-01-01 run through `pipeline/collect_observations.py`.
 
 ## Open-Meteo Forecast API (live, used by the daily collector)

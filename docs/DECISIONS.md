@@ -138,3 +138,10 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 - A first version used 6 h for temperature and flagged 4,498 hours (18%), because KMWN reports whole degrees and the summit often holds one degree for hours in fog. Caught by looking at the output before shipping.
 - Result at KMWN: 3 of 51,303 temperature and wind readings flagged. Headline numbers unchanged. The rules matter more for the Cascades (Camp Muir's wind read 0.0 for at least a week in December 2026).
 - Not attempted: icing detection from the observation text (remarks) and checks against neighbouring stations. KMWN shows no sign of a stuck or zeroed wind sensor, so there was nothing to tune them on.
+
+## 2026-12-21: Stop loading KMWN hourly precipitation; add a data test for constant series
+
+- Found while starting precipitation scoring: `p01i` is 0.00 in all 25,655 KMWN reports from 2024 to 2026, at one of the wettest places in the Northeast. The raw IEM files say so, so it isn't our conversion. The summit's METARs have no hourly precipitation group, and the archive fills zero.
+- Nothing had been scored on it (`mart_scorecard` already excluded precipitation), but every forecast-observation pair for precipitation was against fake zeros.
+- Fix: precipitation is removed from `stg_observations` (raw files untouched). The new data test `constant_observation_series` fails if any station variable sits at one value for 30+ days, so this kind of silent failure can't recur unnoticed.
+- Precipitation scoring is blocked until a real source is checked: the 6-hour and 24-hour groups in the raw METAR text. IEM was unreachable on 2026-12-21.

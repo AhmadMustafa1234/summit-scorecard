@@ -45,8 +45,8 @@ Key: (`station`, `observed_hour`, `variable`).
 | station | IEM station id, e.g. MWN |
 | observed_hour | report time rounded to the nearest whole hour |
 | observed_at | actual report time |
-| variable | temperature, wind_speed, wind_gust, precipitation |
-| value | in standard units. Trace precipitation = 0.1 mm |
+| variable | temperature, wind_speed, wind_gust (precipitation not loaded; see DATA_SOURCES) |
+| value | in standard units |
 
 ### stg_forecasts_open_meteo (daily pulls)
 Key: (`location`, `model`, `issued_at`, `level`, `variable`, `valid_at`). `issued_at` = when we fetched it. `lead_hours` = valid_at − issued_at. `level` = surface or e.g. 800hPa. Also `unit`, `series_name` (as received).
@@ -110,7 +110,8 @@ Key: (`comparison`, `location`, `variable`, `lead_days`, `held_fixed`, `candidat
 
 Each returns the rows breaking a rule. Zero rows = pass.
 - `unique_observation_keys`, `unique_forecast_keys`: no duplicates.
-- `observations_within_physical_limits`: temperature -55..35 °C, wind 0..400 km/h, precipitation 0..150 mm/h.
+- `observations_within_physical_limits`: temperature -55..35 °C, wind 0..400 km/h.
+- `constant_observation_series`: a station variable (other than gusts) with one single value across 30+ days. Catches dead sensors and fields an archive fills with a default.
 - `forecast_units_expected`: every source's unit is the one staging assumes.
 - `open_meteo_series_recognised`: every Open-Meteo series parsed into variable, level and model.
 - `unexplained_observation_gaps`: gaps over 6 h not listed in `known_gaps.csv`.

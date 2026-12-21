@@ -149,10 +149,19 @@ def test_observation_is_rounded_to_nearest_hour_and_converted(project):
     assert result == {
         ("13:00:00", "temperature"): 0.0,  # 32 °F, 12:53 rounds up to 13:00
         ("13:00:00", "wind_speed"): 18.52,  # 10 kt
-        ("13:00:00", "precipitation"): 0.1,  # trace kept as 0.1 mm
         ("14:00:00", "temperature"): 10.0,  # 50 °F, 14:20 rounds down to 14:00
-        ("14:00:00", "precipitation"): 2.54,  # 0.10 in
-    }  # "M" values are dropped
+    }  # "M" values are dropped; p01i is not loaded (always 0.00 at KMWN)
+
+
+def test_a_series_stuck_on_one_value_for_a_month_fails_a_data_test(project):
+    # The check that would have caught KMWN's precipitation: 0.00 for years.
+    lines = ["station,valid,tmpf,sknt,gust,p01i"]
+    for day in range(1, 32):
+        lines += [f"MWN,2026-10-{day:02d} 11:53,30.00,20.00,M,M", f"MWN,2026-10-{day:02d} 12:53,30.00,25.00,M,M"]
+    write_gz(project / "data/raw/iem_asos/MWN/2026-10-01.csv.gz", "\n".join(lines) + "\n")
+    (project / "data/raw/iem_asos/MWN/2026-12-20.csv.gz").unlink()
+    failures = run_data_tests(build_in_memory(), SQL_DIR)
+    assert [row[1] for row in failures["constant_observation_series"]] == ["temperature"]
 
 
 def test_two_reports_in_one_hour_keep_the_closest(project):
