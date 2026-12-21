@@ -145,3 +145,10 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 - Nothing had been scored on it (`mart_scorecard` already excluded precipitation), but every forecast-observation pair for precipitation was against fake zeros.
 - Fix: precipitation is removed from `stg_observations` (raw files untouched). The new data test `constant_observation_series` fails if any station variable sits at one value for 30+ days, so this kind of silent failure can't recur unnoticed.
 - Precipitation scoring is blocked until a real source is checked: the 6-hour and 24-hour groups in the raw METAR text. IEM was unreachable on 2026-12-21.
+
+## 2026-12-21: Seasonal scores and a seasonal correction
+
+- `mart_seasonal_scores` breaks matched scores down by meteorological season. Wind is worst in winter for every model at every height as forecast (32 of 32), and for 123 of 128 corrected versions. Temperature isn't uniformly worst in winter (some free-air levels are worst in summer), so the page claim is about wind only.
+- The year-round correction left wind 12-15 km/h too low in winter and a few km/h too high in summer, so `seasonal_linear` fits one linear correction per season (still 2024 only, tested on 2025-26). Out of sample it helps modestly: about 0.5 km/h for 10 m wind at leads 1-7 (better in 17 of 21 matched comparisons, never significantly worse), and very little at lead 0. One training year means one winter to learn from. Revisit once 2025 can join the training set.
+- `season_of` lives in `macros.sql` (now shared by all models), so the season rule is defined once.
+- Cost: `mart_matched_differences` grew to 1,608 pairs and the build to about 38 s. Acceptable for a daily CI job. If it grows further, compare only the useful pairs (same level, or same correction) instead of all.

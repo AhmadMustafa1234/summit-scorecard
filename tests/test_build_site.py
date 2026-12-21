@@ -27,7 +27,19 @@ def fake_data():
     ]  # fmt: skip
     headline = {"worst_bias": -51.2, "best_bias": -35.6, "first_day": FIRST, "last_day": LAST, "min_days": 1000}
     quality = {"flagged": 3, "checked": 51302}
-    return {"headline": headline, "observed_wind": 56.5, "quality": quality, "levels": levels, "leads": leads}
+    seasons = [
+        {"season": season, "candidate": candidate, "mae": mae, "n_days": 200}
+        for season in ("winter", "spring", "summer", "autumn")
+        for candidate, mae in (("surface", 50.0), ("800hPa/linear", 12.0))
+    ]
+    return {
+        "headline": headline,
+        "observed_wind": 56.5,
+        "quality": quality,
+        "seasons": seasons,
+        "levels": levels,
+        "leads": leads,
+    }
 
 
 PAGE = render(fake_data(), dt.date(2026, 12, 21))

@@ -45,6 +45,7 @@ def add_pair(connection, model, valid_at, error, dataset="previous_runs", level=
 
 
 def build_matched(connection):
+    connection.execute((SQL_DIR / "staging" / "macros.sql").read_text())
     for model in MATCHED_MODELS:
         connection.execute((SQL_DIR / "marts" / f"{model}.sql").read_text())
 

@@ -35,6 +35,7 @@ def add_pairs(connection, start, forecast_observed, variable="wind_speed"):
 
 
 def build_corrections(connection):
+    connection.execute((SQL_DIR / "staging" / "macros.sql").read_text())
     for model in ["mart_correction_parameters", "fct_corrected_errors"]:
         connection.execute((SQL_DIR / "marts" / f"{model}.sql").read_text())
 
@@ -90,3 +91,29 @@ def test_temperature_is_not_floored(connection):
     build_corrections(connection)
     value = connection.execute("select corrected_value from fct_corrected_errors where correction = 'additive'")
     assert value.fetchone()[0] == -10
+
+
+def test_season_boundaries_follow_meteorological_seasons(connection):
+    connection.execute((SQL_DIR / "staging" / "macros.sql").read_text())
+    cases = {
+        "2024-12-01 00:00:00+00": "winter",
+        "2024-02-29 23:00:00+00": "winter",
+        "2024-03-01 00:00:00+00": "spring",
+        "2024-08-31 23:00:00+00": "summer",
+        "2024-11-30 23:00:00+00": "autumn",
+    }
+    for timestamp, season in cases.items():
+        assert connection.execute(f"select season_of(timestamptz '{timestamp}')").fetchone()[0] == season
+
+
+def test_seasonal_correction_removes_a_bias_that_changes_with_the_season(connection):
+    # Winter forecasts run 20 km/h low, summer ones 5 km/h high, in 2024 and again in 2025.
+    winter_2024, summer_2024 = dt.datetime(2024, 1, 10, tzinfo=dt.UTC), dt.datetime(2024, 7, 10, tzinfo=dt.UTC)
+    winter_2025 = dt.datetime(2025, 1, 10, tzinfo=dt.UTC)
+    add_pairs(connection, winter_2024, [(f, f + 20) for f in (10, 30, 50, 70)])
+    add_pairs(connection, summer_2024, [(f, f - 5) for f in (10, 30, 50, 70)])
+    add_pairs(connection, winter_2025, [(f, f + 20) for f in (20, 40)])
+    build_corrections(connection)
+    errors = errors_by_correction(connection)
+    assert errors["seasonal_linear"] == pytest.approx(0, abs=1e-9)
+    assert errors["linear"] < -5  # the year-round fit splits the difference and stays too low in winter

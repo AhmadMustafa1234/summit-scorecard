@@ -81,12 +81,12 @@ Key: (`source`, `dataset`, `model`, `location`, `variable`, `level`, `lead_days`
 - `bias` (mean error), `mae`, `rmse`, in standard units, rounded to 0.01.
 
 ### mart_correction_parameters
-Key: (`dataset`, `location`, `model`, `level`, `variable`, `lead_days`). Learned from 2024 only (the training year); backfill datasets only.
+Key: (`dataset`, `location`, `model`, `level`, `variable`, `lead_days`, `season`). Learned from 2024 only (the training year); backfill datasets only. `season` is `all` (year-round fit) or `winter`/`spring`/`summer`/`autumn` (fit on that season's 2024 hours).
 - `n_training_hours`, `mean_error` (for the additive correction), `intercept` and `slope` (least-squares fit of observed on forecast, for the linear correction).
 
 ### fct_corrected_errors
 Key: (`dataset`, `location`, `model`, `level`, `variable`, `lead_days`, `valid_at`, `correction`). Test period only (2025-01-01 on).
-- `correction`: `raw`, `additive` (forecast - mean_error) or `linear` (intercept + slope × forecast).
+- `correction`: `raw`, `additive` (forecast - mean_error), `linear` (intercept + slope × forecast) or `seasonal_linear` (the linear fit for the hour's own season).
 - `observed_value`, `corrected_value` (wind floored at 0), `error` = corrected - observed.
 
 ### fct_matched_errors
@@ -99,6 +99,9 @@ Key: (`comparison`, `location`, `variable`, `lead_days`, `held_fixed`, `candidat
 ### mart_matched_scores
 Key: (`comparison`, `location`, `variable`, `lead_days`, `held_fixed`, `candidate`).
 - `n_hours`, `n_days`, `first_day`, `last_day`, `bias`, `mae`, `rmse` on the matched hours, and `mae_rank` (1 = lowest MAE in the group).
+
+### mart_seasonal_scores
+Key: (`comparison`, `location`, `variable`, `lead_days`, `held_fixed`, `candidate`, `season`). `n_hours`, `n_days`, `bias`, `mae` on matched hours, by meteorological season of the valid time (`season_of` macro: winter = Dec-Feb). Compare candidates within a season, not across seasons.
 
 ### mart_matched_differences
 Key: (`comparison`, `location`, `variable`, `lead_days`, `held_fixed`, `candidate_a`, `candidate_b`), with `candidate_a` < `candidate_b` alphabetically.

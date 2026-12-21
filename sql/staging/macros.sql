@@ -1,4 +1,4 @@
--- Small helpers shared by the staging models. Run before them.
+-- Small helpers shared by all models. Run first.
 
 -- Open-Meteo names a series like "wind_speed_800hPa" or "temperature_2m".
 -- These two macros split that into our variable name and vertical level.
@@ -21,3 +21,13 @@ end;
 -- Whole days ahead of the issue time: 0-23 h is day 0, 24-47 h is day 1, and so on.
 create or replace macro lead_days_from_hours(lead_hours) as
 cast(floor(lead_hours / 24) as integer);
+
+-- Meteorological season of a UTC timestamp: winter = Dec-Feb, spring = Mar-May,
+-- summer = Jun-Aug, autumn = Sep-Nov.
+create or replace macro season_of(ts) as
+case
+    when month(ts) in (12, 1, 2) then 'winter'
+    when month(ts) in (3, 4, 5) then 'spring'
+    when month(ts) in (6, 7, 8) then 'summer'
+    else 'autumn'
+end;

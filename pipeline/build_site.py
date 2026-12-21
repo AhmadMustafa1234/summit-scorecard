@@ -75,6 +75,16 @@ def load(connection) -> dict:
             order by comparison, model, level
             """,
         ),
+        "seasons": query(
+            connection,
+            """
+            select season, candidate, mae, n_days
+            from mart_seasonal_scores
+            where variable = 'wind_speed' and held_fixed = 'gem_seamless'
+              and ((comparison = 'levels' and candidate = 'surface')
+                or (comparison = 'corrected_levels' and candidate = '800hPa/linear'))
+            """,
+        ),
         "leads": query(
             connection,
             """
@@ -203,6 +213,36 @@ def table(headers: list[str], rows: list[list[str]], caption: str) -> str:
 
 # ---------- page ----------
 
+SEASONS = ["winter", "spring", "summer", "autumn"]
+
+
+def season_section(rows: list[dict]) -> str:
+    mae = {(r["season"], r["candidate"]): r["mae"] for r in rows}
+    raw = {season: mae[(season, "surface")] for season in SEASONS}
+    corrected = {season: mae[(season, "800hPa/linear")] for season in SEASONS}
+    body = "".join(
+        f"<tr><th scope='row'>{season.capitalize()}</th><td>{raw[season]:.0f}</td><td>{corrected[season]:.0f}</td></tr>"
+        for season in SEASONS
+    )
+    return f"""<section aria-labelledby="seasons">
+<h2 id="seasons">Winter is when it matters most, and when forecasts miss most</h2>
+<p>Wind forecasts did worst in winter for every model at every height. Take GEM, the one that did best
+at summit height: its 10 m wind missed by {raw["winter"]:.0f} km/h on average in winter and
+{raw["summer"]:.0f} in summer. Even its corrected 800 hPa wind missed by {corrected["winter"]:.0f} km/h
+in winter, against {corrected["summer"]:.0f} in summer. If you're heading up in winter, give the forecast
+a wider margin.</p>
+<table class="compact">
+<thead><tr><th scope="col">Season</th><th scope="col">10 m wind, as forecast</th>
+<th scope="col">800 hPa wind, corrected</th></tr></thead>
+<tbody>{body}</tbody>
+</table>
+<p class="note">GEM's typical wind error in km/h (mean absolute error) at the hour the forecast starts. Winter is
+December to February. As forecast: January 2024 to November 2026. Corrected: January 2025 to November 2026
+only. I also tried a correction fitted season by season; it helped only a little (about 0.5 km/h for 10 m
+wind a few days out), probably because one training year gives just one winter to learn from. The numbers
+come from <code>mart_seasonal_scores</code>.</p>
+</section>"""
+
 
 def render(data: dict, built_on: dt.date) -> str:
     headline = data["headline"]
@@ -282,6 +322,8 @@ height, every model is scored on the same hours. Left: {raw_levels[0]["first_day
 <code>mart_matched_scores</code>.</p>
 {table(["Model", "Height", "Error (km/h)", "Version", "Hours"], level_rows, "Show the numbers")}
 </section>
+
+{season_section(data["seasons"])}
 
 <section aria-labelledby="by-lead">
 <h2 id="by-lead">Which model to trust a few days out</h2>
@@ -390,6 +432,8 @@ table { border-collapse: collapse; margin-top: 0.5rem; }
 th, td { text-align: left; padding: 0.2rem 1rem 0.2rem 0; border-bottom: 1px solid var(--rule); }
 th { font-weight: 600; }
 .plain { padding-left: 1.1rem; }
+.compact { font-size: 0.95rem; margin: 1rem 0 0.5rem; }
+.compact td { text-align: right; }
 footer {
   margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--rule); font-size: 0.85rem; color: var(--ink-2);
 }
