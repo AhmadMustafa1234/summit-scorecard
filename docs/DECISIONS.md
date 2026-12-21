@@ -158,3 +158,11 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 - The history window rolls (one year back from each request), so the backfill started minutes after approval; every day of delay loses a day.
 - Raw files go to `data/raw/synoptic/` on Ahmad's Mac, git-ignored: use is limited to the approved research and raw data must not be redistributed, and the repo is public. This replaces the earlier "hold the collector" decision now that access and purpose are settled.
 - Still open: where the raw files live durably (the Mac alone is a single copy) and how daily collection runs unattended. Daily collection on the Mac only needs to catch up within the year window, so a missed week costs nothing.
+
+## 2026-12-21: Camp Muir verified at the station's own position; only summaries published
+
+- Camp Muir is its own forecast point (`camp_muir` in `locations.csv`) at MU101's coordinates and height (3,082 m), so scores measure forecast error, not the 1,300 m gap to Rainier's summit. NWS's grid cell there is at 2,891 m.
+- Raw Synoptic files stay on Ahmad's Mac. `pipeline/export_published.py` writes year-long summaries to `data/published/` (at least 100 hours per row, enforced), which the page reads. Synoptic's approval email gives wording for public websites, so publishing results with the credit "Weather observations aggregated by Synoptic Data" is within the approval; raw redistribution is not.
+- Camp Muir's anemometer reads 0.0 for 6+ hours in 37% of hours (first year), so those hours are flagged and left out; gusts in those hours too (same sensor). This likely removes stormy, iced hours, so Camp Muir wind scores may flatter the forecasts, and the page says so.
+- No bias correction for Camp Muir yet: one year can't both train and test. Revisit at the end of 2027 with two years.
+- GEM's pressure-level winds at Camp Muir are almost identical to its 10 m wind (levels at or under its terrain), so its height comparison there is not meaningful.

@@ -103,7 +103,7 @@ Each layer is finished, tested and published before the next.
 3. More models from Open-Meteo's archive (ICON, UKMO and others, if their history covers 2024): cheap, and makes the scorecard far more complete.
 4. NWS scoring, once a few weeks of daily pulls exist. It's the forecast most climbers read.
 5. Planner page: pick a summit day, see every forecast and a realistic range built from past errors.
-6. The Cascades and more summits, as access arrives.
+6. ~~First Cascades results~~ (done 2026-12-21: Camp Muir, one year via Synoptic Open Access). **Data gate (1) is met:** hourly near-summit wind and temperature for a Pacific Northwest peak. Gate (2), free-air forecasts at 700-600 hPa, is met for the historical record and live daily collection.
 
 ## Next 3 tasks
 

@@ -87,3 +87,9 @@ def test_flagged_readings_are_counted_not_dropped(connection):
     connection.execute((SQL_DIR / "marts" / "mart_observation_quality.sql").read_text())
     counts = dict(connection.execute("select flag, n_hours from mart_observation_quality").fetchall())
     assert counts == {"ok": 4, "spike": 1}
+
+
+def test_gust_is_flagged_when_the_same_sensor_is_stuck(connection):
+    add_series(connection, "wind_speed", [0, 0, 0, 0, 0, 0, 30])
+    add_series(connection, "wind_gust", [0, 0, 0, 0, 0, 0, 45])
+    assert flags(connection, "wind_gust") == ["wind_sensor_stuck"] * 6 + [None]

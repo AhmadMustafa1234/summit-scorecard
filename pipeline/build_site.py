@@ -9,6 +9,7 @@ file, and each chart names the table it reads.
 Run:  uv run python -m pipeline.build_site
 """
 
+import csv
 import datetime as dt
 import html
 from pathlib import Path
@@ -122,17 +123,18 @@ def axis_ticks(maximum: float, step: float) -> list[float]:
     return ticks
 
 
-def level_dot_plot(rows: list[dict], comparison: str, title: str) -> str:
+def level_dot_plot(
+    rows: list[dict], comparison: str, title: str, x_max: float = 50.0, step: float = 10, unit: str = "km/h"
+) -> str:
     """Rows = forecast heights, x = mean absolute error, one marker per model."""
     width, height, left, right, top, row_gap = 340, 190, 118, 16, 30, 36
-    x_max = 50.0
 
     def x_at(value: float) -> float:
         return left + (width - left - right) * value / x_max
 
     parts = [f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="{html.escape(title)}">']
     parts.append(f'<text class="panel-title" x="0" y="14">{html.escape(title)}</text>')
-    for tick in axis_ticks(x_max, 10):
+    for tick in axis_ticks(x_max, step):
         x = x_at(tick)
         parts.append(f'<line class="grid" x1="{x:.1f}" x2="{x:.1f}" y1="{top - 6}" y2="{height - 26}"/>')
         parts.append(f'<text class="tick" x="{x:.1f}" y="{height - 10}" text-anchor="middle">{tick:.0f}</text>')
@@ -143,7 +145,7 @@ def level_dot_plot(rows: list[dict], comparison: str, title: str) -> str:
             match = [r for r in rows if r["comparison"] == comparison and r["model"] == model and r["level"] == level]
             if match:
                 mae = match[0]["mae"]
-                tip = f"{info['name']}, {label}: {mae:.1f} km/h mean error"
+                tip = f"{info['name']}, {label}: {mae:.1f} {unit} mean error"
                 parts.append(marker(info["shape"], x_at(mae), y, info["slot"], tip))
     parts.append("</svg>")
     return "".join(parts)
@@ -209,6 +211,83 @@ def table(headers: list[str], rows: list[list[str]], caption: str) -> str:
         f"<details><summary>{caption}</summary>"
         f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></details>"
     )
+
+
+# ---------- published summaries (stations whose raw data can't be in git) ----------
+
+PUBLISHED_DIR = Path("data/published")
+
+
+def read_published(name: str) -> list[dict] | None:
+    """Rows of a CSV written by pipeline.export_published, numbers converted."""
+    path = PUBLISHED_DIR / name
+    if not path.exists():
+        return None
+    numeric = {"n_hours", "n_days", "lead_days"}
+    decimal = {"bias", "mae"}
+    with path.open() as file:
+        rows = list(csv.DictReader(file))
+    for row in rows:
+        for key in row:
+            if key in numeric:
+                row[key] = int(row[key])
+            elif key in decimal:
+                row[key] = float(row[key])
+    return rows
+
+
+def load_camp_muir() -> dict | None:
+    heights, leads, quality = (read_published(f"camp_muir_{name}.csv") for name in ("heights", "leads", "quality"))
+    if not (heights and leads and quality):
+        return None
+    return {"heights": heights, "leads": leads, "quality": quality}
+
+
+SYNOPTIC_CREDIT = 'Weather observations aggregated by <a href="https://synopticdata.com/">Synoptic Data</a>.'
+
+
+def camp_muir_section(camp: dict | None) -> str:
+    if camp is None:
+        return ""
+    for row in camp["heights"]:
+        row["comparison"] = "camp_muir"
+    temperature = [r for r in camp["heights"] if r["variable"] == "temperature"]
+    free_air = [r["mae"] for r in temperature if r["level"] == "700hPa"]
+    surface_bias = [r["bias"] for r in temperature if r["level"] == "surface"]
+    wind_quality = {r["flag"]: r["n_hours"] for r in camp["quality"] if r["variable"] == "wind_speed"}
+    frozen_share = wind_quality.get("stuck", 0) / sum(wind_quality.values())
+    wind_leads = {(r["model"], r["lead_days"]): r for r in camp["leads"] if r["variable"] == "wind_speed"}
+    gfs1, gfs2 = wind_leads[("gfs_seamless", 1)], wind_leads[("gfs_seamless", 2)]
+    first = dt.date.fromisoformat(temperature[0]["first_day"])
+    last = dt.date.fromisoformat(temperature[0]["last_day"])
+    low, high = round(min(free_air), 1), round(max(free_air), 1)
+    free_air_text = f"about {low:.1f} °C" if low == high else f"only {low:.1f} to {high:.1f} °C"
+    return f"""<section aria-labelledby="camp-muir">
+<h2 id="camp-muir">First look at the Cascades: Camp Muir on Rainier</h2>
+<p>This is the part I care about for my own climb. Camp Muir is the high camp on Mount Rainier, at 3,082 m,
+and the Northwest Avalanche Center runs a weather station there. Synoptic's student data program gave me its
+last year of hourly readings, and I pulled forecasts for the station's exact spot.</p>
+<p>Temperature tells the same story as Mount Washington's wind. The usual 2 m temperature ran
+{-max(surface_bias):.0f} to {-min(surface_bias):.0f} °C too cold. The free air at about Camp Muir's height
+(700 hPa) was off by {free_air_text} in all three models, with almost no bias.</p>
+{legend()}
+<div class="pair">
+<figure>{level_dot_plot(temperature, "camp_muir", "Temperature error by height (°C)", 10, 2, "°C")}</figure>
+<figure>{lead_line_chart(camp["leads"], "wind_speed", "Wind at 10 m by days ahead (km/h)", "km/h", 10, 26, 2)}</figure>
+</div>
+<p>Wind is messier. Camp Muir's anemometer froze up a lot: {frozen_share:.0%} of hours read a flat
+zero for 6 hours or more, likely when rime ice builds up in cloud, so I left those out. If those were mostly
+stormy hours, the wind scores here come from calmer weather and may flatter the forecasts. GFS was best one
+day ahead, off by {gfs1["mae"]:.0f} km/h, then jumped to {gfs2["mae"]:.0f} km/h and {-gfs2["bias"]:.0f} km/h
+too low from day two on. Open-Meteo's GFS blends in a 3 km North American model, fine enough to see the
+mountain's shape, which is a likely reason the first day is so much better. GEM's upper-level winds here are
+essentially its surface wind: in its smoothed terrain, those pressure levels sit at or under the ground.</p>
+<p class="note">Camp Muir (station MU101), {first:%B %Y} to {last:%B %Y}. Typical error (mean absolute
+error) at the hour the forecast starts (left) and by days ahead (right, 10 m wind, as forecast, no
+correction: one year isn't enough to both fit and test one). Every model is scored on the same hours. Only
+year-long summaries are published here; the hourly station data stays private under Synoptic's terms.
+{SYNOPTIC_CREDIT}</p>
+</section>"""
 
 
 # ---------- page ----------
@@ -344,6 +423,8 @@ higher-level forecasts every day in December 2026, so that comparison is coming.
 {table(["Model", "Variable", "Days ahead", "Error", "Hours"], lead_rows, "Show the numbers")}
 </section>
 
+{camp_muir_section(data.get("camp_muir"))}
+
 <section aria-labelledby="method">
 <h2 id="method">How I check</h2>
 <ul class="plain">
@@ -361,8 +442,9 @@ cover, so none gets an easier stretch of weather.</li>
 whole weeks instead of single hours.</li>
 <li>Corrections are learned from 2024 only and tested on later data, so the corrected numbers aren't graded on
 data they were fitted to.</li>
-<li>Still missing: the Cascades. I collect Rainier and Baker forecasts every day, but I'm still sorting out
-access to high-elevation observations there.</li>
+<li>Cascades observations come from Northwest Avalanche Center stations through Synoptic's student data
+program. Mount Baker has no high station, so Camp Muir on Rainier is the closest stand-in for its upper
+slopes.</li>
 </ul>
 <p>Everything is open. The code, the SQL and every raw file are on
 <a href="{REPO_URL}">GitHub</a>.</p>
@@ -371,7 +453,8 @@ access to high-elevation observations there.</li>
 <footer>
 <p>Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). Observations from the
 <a href="https://mesonet.agron.iastate.edu/">Iowa Environmental Mesonet</a>. Point forecasts from the
-<a href="https://www.weather.gov/">National Weather Service</a>.</p>
+<a href="https://www.weather.gov/">National Weather Service</a>.
+{SYNOPTIC_CREDIT if data.get("camp_muir") else ""}</p>
 <p>Made by Ahmad Mustafa. Updated {built_on:%-d %B %Y}, with data through {headline["last_day"]:%-d %B %Y}.</p>
 </footer>
 </main>
@@ -444,6 +527,7 @@ def main() -> int:
     with duckdb.connect(str(DEFAULT_DATABASE), read_only=True) as connection:
         connection.execute("set TimeZone = 'UTC'")
         data = load(connection)
+    data["camp_muir"] = load_camp_muir()
     SITE_DIR.mkdir(exist_ok=True)
     page = render(data, dt.datetime.now(dt.UTC).date())
     (SITE_DIR / "index.html").write_text(page)

@@ -66,3 +66,27 @@ def test_numbers_reach_the_page():
     assert "36 to 51 km/h" in PAGE
     # A missing value would print as None in a table cell or tooltip.
     assert "<td>None" not in PAGE and ": None" not in PAGE and "nan" not in PAGE.lower()
+
+
+def test_camp_muir_section_credits_synoptic_and_is_skipped_without_published_files():
+    from pipeline.build_site import SYNOPTIC_CREDIT, camp_muir_section
+
+    assert camp_muir_section(None) == ""
+    heights = [
+        {"model": m, "level": lv, "variable": "temperature", "n_hours": 8000, "n_days": 340,
+         "first_day": "2025-12-22", "last_day": "2026-11-30", "bias": b, "mae": e}
+        for m in ("gfs_seamless", "ecmwf_ifs025", "gem_seamless")
+        for lv, b, e in (("surface", -3.5, 3.8), ("700hPa", 0.1, 1.5))
+    ]  # fmt: skip
+    leads = [
+        {"model": m, "variable": "wind_speed", "lead_days": d, "n_hours": 5000, "n_days": 250,
+         "first_day": "2026-01-13", "last_day": "2026-11-30", "bias": -18.0, "mae": 20.0}
+        for m in ("gfs_seamless", "ecmwf_ifs025", "gem_seamless")
+        for d in range(1, 8)
+    ]  # fmt: skip
+    quality = [
+        {"variable": "wind_speed", "flag": "ok", "n_hours": 63},
+        {"variable": "wind_speed", "flag": "stuck", "n_hours": 37},
+    ]
+    section = camp_muir_section({"heights": heights, "leads": leads, "quality": quality})
+    assert SYNOPTIC_CREDIT in section and "37% of hours" in section

@@ -69,8 +69,14 @@ All forecasts in one shape. Key: (`source`, `dataset`, `location`, `model`, `lev
 ### fct_forecast_observation_pairs
 `fct_forecasts` rows that have an observation at the same location (through `stg_locations.obs_station`), hour and variable. Adds `station`, `forecast_value`, `observed_value`, `error` = forecast − observed.
 
+### stg_observations_iem, stg_observations_synoptic, stg_observations
+`stg_observations` is the union of one staging model per source, all with the same key (`station`, `observed_hour`, `variable`) and units. `stg_observations_synoptic` reads `data/raw/synoptic/` (never committed); where those files are absent, as in CI, the build creates it empty. It keeps Synoptic's `unit` per row for the `synoptic_units_expected` data test.
+
+### data/published/ (committed summaries)
+Year-long summary statistics for stations whose raw data can't be published, written locally by `pipeline/export_published.py` and read by the results page: `camp_muir_heights.csv`, `camp_muir_leads.csv` (model, variable, lead or level, `n_hours`, `n_days`, `first_day`, `last_day`, `bias`, `mae`) and `camp_muir_quality.csv`. Every row summarises at least 100 hours; the export refuses otherwise.
+
 ### int_observations_checked
-Key: same as `stg_observations`. Every observation plus `flag`: null if fine, `spike` (a one-hour jump away from both neighbours that snaps back: 8 °C, 50 km/h) or `stuck` (identical value for 24 h temperature, 6 h wind). Not applied to precipitation or gusts. Only rows with `flag` null are scored (`fct_forecast_observation_pairs`).
+Key: same as `stg_observations`. Every observation plus `flag`: null if fine, `spike` (a one-hour jump away from both neighbours that snaps back: 8 °C, 50 km/h) or `stuck` (identical value for 24 h temperature, 6 h wind). Gusts are flagged `wind_sensor_spike`/`wind_sensor_stuck` when the same hour's wind speed is flagged (same anemometer). Only rows with `flag` null are scored (`fct_forecast_observation_pairs`).
 
 ### mart_observation_quality
 Key: (`station`, `variable`, `flag`), with `flag = 'ok'` for clean rows. `n_hours`, `first_day`, `last_day`. Everything left out of scoring is counted here.

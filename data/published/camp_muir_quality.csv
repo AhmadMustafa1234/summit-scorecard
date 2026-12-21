@@ -1,0 +1,6 @@
+variable,flag,n_hours,first_day,last_day
+temperature,ok,8718,2025-12-22,2026-12-20
+wind_gust,ok,5500,2026-01-13,2026-12-08
+wind_gust,wind_sensor_stuck,3219,2025-12-22,2026-12-20
+wind_speed,ok,5495,2026-01-13,2026-12-08
+wind_speed,stuck,3219,2025-12-22,2026-12-20
