@@ -152,3 +152,9 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 - The year-round correction left wind 12-15 km/h too low in winter and a few km/h too high in summer, so `seasonal_linear` fits one linear correction per season (still 2024 only, tested on 2025-26). Out of sample it helps modestly: about 0.5 km/h for 10 m wind at leads 1-7 (better in 17 of 21 matched comparisons, never significantly worse), and very little at lead 0. One training year means one winter to learn from. Revisit once 2025 can join the training set.
 - `season_of` lives in `macros.sql` (now shared by all models), so the season rule is defined once.
 - Cost: `mart_matched_differences` grew to 1,608 pairs and the build to about 38 s. Acceptable for a daily CI job. If it grows further, compare only the useful pairs (same level, or same correction) instead of all.
+
+## 2026-12-21: Synoptic Open Access approved; backfill the year now, store raw files locally for the moment
+
+- The history window rolls (one year back from each request), so the backfill started minutes after approval; every day of delay loses a day.
+- Raw files go to `data/raw/synoptic/` on Ahmad's Mac, git-ignored: use is limited to the approved research and raw data must not be redistributed, and the repo is public. This replaces the earlier "hold the collector" decision now that access and purpose are settled.
+- Still open: where the raw files live durably (the Mac alone is a single copy) and how daily collection runs unattended. Daily collection on the Mac only needs to catch up within the year window, so a missed week costs nothing.

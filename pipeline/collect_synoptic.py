@@ -1,8 +1,9 @@
 """Observation collector for Cascades stations, through the Synoptic Data API.
 
 Synoptic serves NWAC's mountain stations (Camp Muir and others). The account
-is a trial that only serves about the last 7 days, so this runs daily to build
-a continuous record that would otherwise be lost.
+has Open Access for Washington (approved 2026-12-21): one year of history,
+counted back from each request. Days older than that are gone for good, so
+the year is backfilled once and then collected daily.
 
 Saves one untouched API response per station per UTC day:
 data/raw/synoptic/<station>/<YYYY-MM-DD>.json.gz, wrapped like every other raw
@@ -13,12 +14,14 @@ The token comes from the SYNOPTIC_TOKEN env var. It is added only to the URL
 that is sent, never to the URL that is saved, and errors are reported without
 URLs, so it can't leak into the repo or the logs.
 
-Run:  uv run python -m pipeline.collect_synoptic
+Run:  uv run python -m pipeline.collect_synoptic              # the last DAYS_BACK days
+      uv run python -m pipeline.collect_synoptic 2025-12-22   # backfill from a date
 """
 
 import datetime as dt
 import os
 import sys
+import time
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -36,8 +39,11 @@ STATIONS = ["MU101", "SUN69", "PVW54", "MTB50"]
 
 VARIABLES = ["air_temp", "wind_speed", "wind_gust"]
 
-# The trial refused anything older than about 7 days, so ask for 6.
+# Default window for daily runs: a missed day is still re-asked for a week.
 DAYS_BACK = 6
+
+# Open Access allows one request at a time; a short pause keeps the backfill polite.
+PAUSE_SECONDS = 0.5
 
 # Synoptic reports most outcomes in SUMMARY.RESPONSE_CODE, often with HTTP 200.
 RESPONSE_OK = 1
@@ -68,9 +74,13 @@ def describe(error: Exception) -> str:
     return type(error).__name__
 
 
-def collect(client: httpx.Client, token: str, today: dt.date, **retry) -> list[str]:
-    """Save each missing finished day for each station. Returns failures."""
-    days = [today - dt.timedelta(days=back) for back in range(DAYS_BACK, 0, -1)]
+def collect(
+    client: httpx.Client, token: str, today: dt.date, start: dt.date | None = None, pause: float = 0, **retry
+) -> list[str]:
+    """Save each missing finished day for each station, from start (default:
+    DAYS_BACK days ago) to yesterday. Returns failures."""
+    start = start or today - dt.timedelta(days=DAYS_BACK)
+    days = [start + dt.timedelta(days=offset) for offset in range((today - start).days)]
     failures = []
     for station in STATIONS:
         for day in days:
@@ -78,6 +88,7 @@ def collect(client: httpx.Client, token: str, today: dt.date, **retry) -> list[s
             if path.exists():
                 continue
             url = synoptic_url(station, day)
+            time.sleep(pause)
             try:
                 data = fetch_json(client, f"{url}&{urlencode({'token': token})}", **retry)
             except Exception as error:
@@ -97,16 +108,17 @@ def collect(client: httpx.Client, token: str, today: dt.date, **retry) -> list[s
     return failures
 
 
-def main() -> int:
+def main(argv: list[str]) -> int:
     token = os.environ.get("SYNOPTIC_TOKEN")
     if not token:
         print("Set SYNOPTIC_TOKEN (see docs/DATA_SOURCES.md).", file=sys.stderr)
         return 1
     today = dt.datetime.now(dt.UTC).date()
+    start = dt.date.fromisoformat(argv[0]) if argv else None
     with httpx.Client(timeout=60) as client:
-        failures = collect(client, token, today)
+        failures = collect(client, token, today, start, pause=PAUSE_SECONDS)
     return 1 if failures else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

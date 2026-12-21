@@ -93,3 +93,10 @@ def test_one_failed_day_does_not_stop_the_others():
     failures = cs.collect(client(respond, []), TOKEN, TODAY, first_wait=0)
     assert len(failures) == 1 and "2026-12-17" in failures[0]
     assert len(saved_days()) == cs.DAYS_BACK - 1
+
+
+def test_backfill_from_a_start_date_covers_every_finished_day():
+    failures = cs.collect(client(always(200, OK), []), TOKEN, TODAY, start=dt.date(2026, 12, 1))
+    assert failures == []
+    assert saved_days()[0] == "2026-12-01.json.gz" and saved_days()[-1] == "2026-12-20.json.gz"
+    assert len(saved_days()) == 20
