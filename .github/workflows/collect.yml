@@ -40,6 +40,21 @@ jobs:
           uv run python -m pipeline.collect_observations
           echo "exit_code=$?" >> "$GITHUB_OUTPUT"
 
+      # Safety net: if the commit or push below fails, this run's new files
+      # can still be downloaded from the run page for 30 days.
+      - name: Gather this run's new raw files
+        run: |
+          mkdir -p new_raw
+          git ls-files --others --exclude-standard data/raw | xargs -r cp --parents -t new_raw
+
+      - name: Keep a copy of this run's new raw files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: new-raw-files
+          path: new_raw
+          retention-days: 30
+          if-no-files-found: ignore
+
       - name: Commit new raw files
         run: |
           git config user.name "github-actions[bot]"

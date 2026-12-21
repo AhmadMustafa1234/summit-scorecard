@@ -2,3 +2,4 @@
 __pycache__/
 data/warehouse.duckdb
 data/warehouse.duckdb.wal
+new_raw/
