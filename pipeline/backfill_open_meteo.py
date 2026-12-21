@@ -29,9 +29,13 @@ from pipeline.shared import LOCATIONS, fetch_json, save_raw
 
 RAW_DIR = Path("data/raw")
 
-# Only locations with observations to verify against. Open-Meteo keeps this
-# archive, so others can be backfilled later without losing anything.
-BACKFILL_LOCATIONS = ["mount_washington"]
+# Only locations with observations to verify against, each from the first
+# month its observations exist. Open-Meteo keeps this archive, so others can be
+# backfilled later without losing anything.
+BACKFILL_LOCATIONS = {
+    "mount_washington": dt.date(2024, 1, 1),  # IEM KMWN
+    "camp_muir": dt.date(2025, 12, 1),  # Synoptic MU101, Open Access year from 2025-12-21
+}
 LEAD_DAYS = range(1, 8)
 PAUSE_SECONDS = 2  # be polite to the free API between requests
 
@@ -88,10 +92,10 @@ def backfill(
     client: httpx.Client, dataset: str, first: dt.date, today: dt.date, pause: float = PAUSE_SECONDS, **retry
 ) -> list[str]:
     failures = []
-    for location in BACKFILL_LOCATIONS:
+    for location, observations_start in BACKFILL_LOCATIONS.items():
         coords = LOCATIONS[location]
         for model in OPEN_METEO_MODELS:
-            for month in finished_months(first, today):
+            for month in finished_months(max(first, observations_start), today):
                 path = raw_path(dataset, location, model, month)
                 if path.exists():
                     continue

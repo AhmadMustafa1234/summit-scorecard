@@ -24,7 +24,12 @@ def load_locations(path: Path = LOCATIONS_CSV) -> dict[str, dict]:
     """Locations keyed by name."""
     with path.open() as file:
         return {
-            row["location"]: {"lat": float(row["lat"]), "lon": float(row["lon"]), "obs_station": row["obs_station"]}
+            row["location"]: {
+                "lat": float(row["lat"]),
+                "lon": float(row["lon"]),
+                "obs_station": row["obs_station"],
+                "obs_source": row["obs_source"],
+            }
             for row in csv.DictReader(file)
         }
 

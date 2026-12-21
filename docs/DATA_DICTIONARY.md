@@ -27,7 +27,7 @@
 
 ## Reference files (hand-maintained)
 
-- `data/reference/locations.csv`: one row per summit. `location`, `lat`, `lon`, `summit_elevation_m`, `obs_station` (IEM id, blank if none yet), `obs_station_elevation_m`. Read by both the Python collectors and SQL.
+- `data/reference/locations.csv`: one row per forecast point (a summit, or a station such as Camp Muir, so forecasts are verified at the station's own position). `location`, `lat`, `lon`, `elevation_m` (height of the forecast point), `obs_station` (blank if none), `obs_source` (`iem` or `synoptic`), `obs_station_elevation_m`. Read by both the Python collectors and SQL.
 - `data/reference/known_gaps.csv`: observation gaps over 6 hours that a person has reviewed. `station`, `gap_start`, `gap_end` (UTC, the last report before and the first after), `reason`.
 
 ## Warehouse tables (`data/warehouse.duckdb`, rebuilt by `make build`, not committed)

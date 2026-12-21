@@ -23,6 +23,8 @@ DEFAULT_DATABASE = Path("data/warehouse.duckdb")
 MODELS = [
     "staging/macros.sql",
     "staging/stg_locations.sql",
+    "staging/stg_observations_iem.sql",
+    "staging/stg_observations_synoptic.sql",
     "staging/stg_observations.sql",
     "staging/stg_forecasts_open_meteo.sql",
     "staging/stg_forecasts_open_meteo_previous_runs.sql",
@@ -50,8 +52,25 @@ def connect(database: Path | str) -> duckdb.DuckDBPyConnection:
     return connection
 
 
+# Sources whose raw files may legitimately be absent: Synoptic data can't be
+# committed, so CI and fresh clones have none. Each maps to the glob its model
+# reads and the empty table to create instead, with the model's columns.
+OPTIONAL_SOURCES = {
+    "staging/stg_observations_synoptic.sql": (
+        "data/raw/synoptic/*/*.json.gz",
+        "create or replace table stg_observations_synoptic (station varchar, observed_hour timestamptz,"
+        " observed_at timestamptz, variable varchar, value double, unit varchar)",
+    ),
+}
+
+
 def build(connection: duckdb.DuckDBPyConnection, sql_dir: Path = SQL_DIR) -> None:
     for model in MODELS:
+        optional = OPTIONAL_SOURCES.get(model)
+        if optional and not any(Path().glob(optional[0])):
+            print(f"note   no raw files for {model}; building it empty")
+            connection.execute(optional[1])
+            continue
         connection.execute((sql_dir / model).read_text())
 
 

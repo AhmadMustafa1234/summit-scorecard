@@ -69,3 +69,11 @@ def test_rerun_requests_nothing_new():
     calls.clear()
     bf.backfill(client_counting(calls), "historical", first, today, pause=0, first_wait=0)
     assert calls == []
+
+
+def test_each_location_starts_at_its_own_first_month_of_observations():
+    first, today = dt.date(2025, 10, 1), dt.date(2026, 1, 10)
+    calls = []
+    bf.backfill(client_counting(calls), "historical", first, today, pause=0, first_wait=0)
+    camp_muir_months = sorted({url.split("start_date=")[1][:7] for url in calls if "lat" in url and "46.83" in url})
+    assert camp_muir_months == ["2025-12"]  # not Oct or Nov 2025: no Camp Muir observations then

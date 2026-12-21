@@ -25,7 +25,7 @@ from pipeline.shared import LOCATIONS, fetch_text
 RAW_DIR = Path("data/raw/iem_asos")
 
 # IEM station ids drop the leading K of the ICAO id (KMWN -> MWN).
-STATIONS = sorted({location["obs_station"] for location in LOCATIONS.values() if location["obs_station"]})
+STATIONS = sorted({location["obs_station"] for location in LOCATIONS.values() if location["obs_source"] == "iem"})
 
 # tmpf: air temperature (F). sknt: sustained wind (knots). gust: gust (knots).
 # p01i: precipitation in the past hour (inches). "M" means missing, "T" trace.

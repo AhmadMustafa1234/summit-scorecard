@@ -53,7 +53,7 @@ def load(connection) -> dict:
             connection,
             """
             select avg(value) as mean_wind from stg_observations
-            where variable = 'wind_speed' and observed_hour < timestamptz '2026-12-01 00:00:00+00'
+            where station = 'MWN' and variable = 'wind_speed' and observed_hour < timestamptz '2026-12-01 00:00:00+00'
             """,
         )[0]["mean_wind"],
         "quality": query(

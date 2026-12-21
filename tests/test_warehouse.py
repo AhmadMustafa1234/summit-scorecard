@@ -286,3 +286,49 @@ def test_historical_rows_are_lead_zero_with_their_level(project):
         "select level, variable, lead_days, value from fct_forecasts where dataset = 'historical' order by level",
     )
     assert result == [("800hPa", "wind_speed", 0, 20.0), ("surface", "temperature", 0, 1.0)]
+
+
+def synoptic_response(station, times, series, units=None):
+    units = units or {"air_temp": "Celsius", "wind_speed": "m/s", "wind_gust": "m/s"}
+    return {"UNITS": units, "STATION": [{"STID": station, "OBSERVATIONS": {"date_time": times, **series}}]}
+
+
+def test_synoptic_observations_are_converted_and_gaps_in_sensors_are_fine(project):
+    write_gz(
+        project / "data/raw/synoptic/MU101/2026-12-20.json.gz",
+        wrapped(
+            synoptic_response(
+                "MU101",
+                ["2026-12-20T12:00:00Z", "2026-12-20T13:00:00Z"],
+                {"air_temp_set_1": [-10.5, None], "wind_speed_set_1": [10.0, 5.0]},  # no gust sensor
+            )
+        ),
+    )
+    connection = build_in_memory()
+    result = rows(
+        connection,
+        "select hour(observed_hour), variable, value from stg_observations where station = 'MU101' order by all",
+    )
+    assert result == [(12, "temperature", -10.5), (12, "wind_speed", 36.0), (13, "wind_speed", 18.0)]
+
+
+def test_synoptic_unit_change_fails_a_data_test(project):
+    write_gz(
+        project / "data/raw/synoptic/MU101/2026-12-20.json.gz",
+        wrapped(
+            synoptic_response(
+                "MU101",
+                ["2026-12-20T12:00:00Z"],
+                {"wind_speed_set_1": [10.0]},
+                units={"wind_speed": "knots"},
+            )
+        ),
+    )
+    failures = run_data_tests(build_in_memory(), SQL_DIR)
+    assert "synoptic_units_expected" in failures
+
+
+def test_build_works_without_any_synoptic_files(project):
+    # CI and fresh clones have no Synoptic files (they can't be committed).
+    connection = build_in_memory()
+    assert rows(connection, "select count(*) from stg_observations_synoptic") == [(0,)]
