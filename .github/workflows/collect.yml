@@ -2,6 +2,7 @@
 # backfilled, so a missed day is lost for good. Observations can be, so the
 # observation step refetches the last 7 days if any are missing.
 # GitHub emails the repo owner when a scheduled run fails.
+# Needs one repo secret: NWS_CONTACT, the contact address NWS asks for in the User-Agent.
 name: collect
 
 on:
