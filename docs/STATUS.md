@@ -102,7 +102,7 @@ Each layer is finished, tested and published before the next.
 2. ~~Seasonal scoring~~ (done 2026-12-21: wind is worst in winter everywhere; a seasonal correction helps about 0.5 km/h). Precipitation: **Precipitation is blocked:** KMWN's hourly precipitation is fake zeros (DECISIONS 2026-12-21). Next, check the 6-hour groups in the raw METAR text once IEM is reachable again.
 3. More models from Open-Meteo's archive (ICON, UKMO and others, if their history covers 2024): cheap, and makes the scorecard far more complete.
 4. NWS scoring, once a few weeks of daily pulls exist. It's the forecast most climbers read.
-5. Planner page: pick a summit day, see every forecast and a realistic range built from past errors.
+5. ~~Planner~~ (first version done 2026-12-21: a corrected 7-day outlook for Mount Washington, refreshed daily). Later: free-air wind once a year of daily pressure-level pulls exists, and Camp Muir once it has a training year.
 6. ~~First Cascades results~~ (done 2026-12-21: Camp Muir, one year via Synoptic Open Access). **Data gate (1) is met:** hourly near-summit wind and temperature for a Pacific Northwest peak. Gate (2), free-air forecasts at 700-600 hPa, is met for the historical record and live daily collection.
 
 ## Next 3 tasks

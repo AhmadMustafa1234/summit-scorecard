@@ -47,7 +47,8 @@ def load(connection) -> dict:
             """
             select min(bias) as worst_bias, max(bias) as best_bias, min(first_day) as first_day,
                    max(last_day) as last_day, min(n_days) as min_days
-            from mart_matched_scores where comparison = 'models' and variable = 'wind_speed'
+            from mart_matched_scores
+            where location = 'mount_washington' and comparison = 'models' and variable = 'wind_speed'
             """,
         )[0],
         "observed_wind": query(
@@ -71,7 +72,7 @@ def load(connection) -> dict:
             select comparison, held_fixed as model, split_part(candidate, '/', 1) as level, mae, n_hours,
                    first_day, last_day
             from mart_matched_scores
-            where variable = 'wind_speed' and (comparison = 'levels' or
+            where location = 'mount_washington' and variable = 'wind_speed' and (comparison = 'levels' or
                   (comparison = 'corrected_levels' and candidate like '%/linear'))
             order by comparison, model, level
             """,
@@ -81,9 +82,27 @@ def load(connection) -> dict:
             """
             select season, candidate, mae, n_days
             from mart_seasonal_scores
-            where variable = 'wind_speed' and held_fixed = 'gem_seamless'
+            where location = 'mount_washington' and variable = 'wind_speed' and held_fixed = 'gem_seamless'
               and ((comparison = 'levels' and candidate = 'surface')
                 or (comparison = 'corrected_levels' and candidate = '800hPa/linear'))
+            """,
+        ),
+        "outlook": query(
+            connection,
+            """
+            with local as (
+                select *, timezone('America/New_York', valid_at) as local_time
+                from mart_outlook
+                where location = 'mount_washington'
+            )
+            select cast(local_time as date) as day, model, variable, max(issued_at) as issued_at,
+                   avg(corrected_value) as value, avg(typical_error) as typical_error, count(*) as n_hours
+            from local
+            where hour(local_time) between 7 and 18
+              and cast(local_time as date) > cast(timezone('America/New_York', issued_at) as date)
+            group by all
+            having count(*) = 12
+            order by day, model, variable
             """,
         ),
         "leads": query(
@@ -92,7 +111,7 @@ def load(connection) -> dict:
             select variable, lead_days, split_part(candidate, '/', 1) as model, mae, n_hours, n_days,
                    first_day, last_day
             from mart_matched_scores
-            where comparison = 'corrected_models' and candidate like '%/linear'
+            where location = 'mount_washington' and comparison = 'corrected_models' and candidate like '%/linear'
             order by variable, model, lead_days
             """,
         ),
@@ -152,16 +171,26 @@ def level_dot_plot(
 
 
 def lead_line_chart(
-    rows: list[dict], variable: str, title: str, unit: str, y_min: float, y_max: float, step: float
+    rows: list[dict],
+    variable: str,
+    title: str,
+    unit: str,
+    y_min: float,
+    y_max: float,
+    step: float,
+    x_labels: dict[int, str] | None = None,
+    n_points: int = 7,
+    tip: str = "{model}, {x}-day lead: {value:.2f} {unit} mean error",
 ) -> str:
-    """Mean absolute error by lead day, one line per model, labelled at the right end.
-    The y axis starts at y_min, not 0: the gaps between models are the point, and the
-    axis labels say where it starts."""
+    """One line per model across points 1..n_points (lead days by default), labelled
+    at the right end. The y axis starts at y_min, not 0: the gaps between models
+    are the point, and the axis labels say where it starts."""
     width, height, left, right, top, bottom = 340, 220, 34, 62, 30, 28
-    leads = range(1, 8)
+    leads = range(1, n_points + 1)
+    x_labels = x_labels or {lead: str(lead) for lead in leads}
 
     def x_at(lead: int) -> float:
-        return left + (width - left - right) * (lead - 1) / 6
+        return left + (width - left - right) * (lead - 1) / max(n_points - 1, 1)
 
     def y_at(value: float) -> float:
         return height - bottom - (height - bottom - top) * (value - y_min) / (y_max - y_min)
@@ -174,7 +203,8 @@ def lead_line_chart(
         parts.append(f'<line class="grid" x1="{left}" x2="{width - right}" y1="{y:.1f}" y2="{y:.1f}"/>')
         parts.append(f'<text class="tick" x="{left - 6}" y="{y + 4:.1f}" text-anchor="end">{tick:g}</text>')
     for lead in leads:
-        parts.append(f'<text class="tick" x="{x_at(lead):.1f}" y="{height - 10}" text-anchor="middle">{lead}</text>')
+        label = html.escape(x_labels[lead])
+        parts.append(f'<text class="tick" x="{x_at(lead):.1f}" y="{height - 10}" text-anchor="middle">{label}</text>')
 
     end_labels = []
     for model, info in MODELS.items():
@@ -183,15 +213,15 @@ def lead_line_chart(
         parts.append(f'<polyline class="line s{info["slot"]}" points="{points}"/>')
         for lead in leads:
             if lead in series:
-                tip = f"{info['name']}, {lead}-day lead: {series[lead]:.2f} {unit} mean error"
-                parts.append(marker(info["shape"], x_at(lead), y_at(series[lead]), info["slot"], tip))
-        end_labels.append([y_at(series[7]), info["name"]])
+                text = tip.format(model=info["name"], x=x_labels[lead], value=series[lead], unit=unit)
+                parts.append(marker(info["shape"], x_at(lead), y_at(series[lead]), info["slot"], text))
+        end_labels.append([y_at(series[n_points]), info["name"]])
     # Push end labels apart so close lines never print on top of each other.
     end_labels.sort()
     for i in range(1, len(end_labels)):
         end_labels[i][0] = max(end_labels[i][0], end_labels[i - 1][0] + 13)
     for y, name in end_labels:
-        parts.append(f'<text class="end-label" x="{x_at(7) + 10:.1f}" y="{y + 4:.1f}">{name}</text>')
+        parts.append(f'<text class="end-label" x="{x_at(n_points) + 10:.1f}" y="{y + 4:.1f}">{name}</text>')
     parts.append("</svg>")
     return "".join(parts)
 
@@ -292,6 +322,71 @@ year-long summaries are published here; the hourly station data stays private un
 
 # ---------- page ----------
 
+
+def outlook_chart(rows: list[dict], variable: str, title: str, unit: str, y_min: float, y_max: float, step: float):
+    """Daytime average per day, one line per model, days along the bottom."""
+    days = sorted({r["day"] for r in rows})
+    by_model = {
+        model: {
+            i + 1: r["value"] for i, day in enumerate(days) for r in rows if r["day"] == day and r["model"] == model
+        }
+        for model in MODELS
+    }
+    series = [
+        {"variable": variable, "lead_days": lead, "model": model, "mae": value}
+        for model, values in by_model.items()
+        for lead, value in values.items()
+    ]
+    labels = {i + 1: f"{day:%-d}" for i, day in enumerate(days)}
+    return lead_line_chart(
+        series, variable, title, unit, y_min, y_max, step, x_labels=labels, n_points=len(days),
+        tip="{model}, {x}: {value:.0f} {unit} corrected",
+    )  # fmt: skip
+
+
+def outlook_section(rows: list[dict]) -> str:
+    if not rows:
+        return ""
+    issued = max(r["issued_at"] for r in rows)
+    wind = [r for r in rows if r["variable"] == "wind_speed"]
+    temperature = [r for r in rows if r["variable"] == "temperature"]
+    days = sorted({r["day"] for r in rows})
+    table_rows = []
+    for day in days:
+        w = [r for r in wind if r["day"] == day]
+        t = [r for r in temperature if r["day"] == day]
+        w_mid, w_err = sum(r["value"] for r in w) / len(w), sum(r["typical_error"] for r in w) / len(w)
+        t_mid, t_err = sum(r["value"] for r in t) / len(t), sum(r["typical_error"] for r in t) / len(t)
+        table_rows.append(
+            f"<tr><th scope='row'>{day:%A %-d %B}</th>"
+            f"<td>{max(w_mid - w_err, 0):.0f} to {w_mid + w_err:.0f} km/h</td>"
+            f"<td>{t_mid - t_err:.0f} to {t_mid + t_err:.0f} °C</td></tr>"
+        )
+    wind_top = max(120, 20 * (int(max(r["value"] for r in wind)) // 20 + 2))
+    return f"""<section aria-labelledby="outlook">
+<h2 id="outlook">The next {len(days)} days on Mount Washington</h2>
+<p>This is the part that turns the scorecard into something you can plan with. Every morning I take the latest
+forecasts and correct them with what 2024 taught me, checked against 2025 and 2026: each model's usual miss for
+that season and that many days ahead. The ranges below are the corrected forecast, give or take each
+model's typical error at that lead.</p>
+{legend()}
+<div class="pair">
+<figure>{outlook_chart(wind, "wind_speed", "Daytime wind by date, corrected (km/h)", "km/h", 0, wind_top, 20)}</figure>
+<figure>{outlook_chart(temperature, "temperature", "Daytime temperature by date (°C)", "°C", -30, 10, 10)}</figure>
+</div>
+<table class="compact outlook">
+<thead><tr><th scope="col">Day (7 am to 7 pm)</th><th scope="col">Summit wind</th>
+<th scope="col">Temperature</th></tr></thead>
+<tbody>{"".join(table_rows)}</tbody>
+</table>
+<p class="note">Forecasts fetched {issued:%-d %B %Y, %H:%M} UTC from Open-Meteo (GFS, ECMWF, GEM), averaged over
+7 am to 7 pm Eastern, then corrected and averaged across the three models. Ranges are plus or minus the
+models' typical error after correction at that lead, measured on 2025-26 data the correction never saw. A
+range is not a limit: real conditions land outside it often, and gusts run well above the average wind.
+Table: <code>mart_outlook</code>.</p>
+</section>"""
+
+
 SEASONS = ["winter", "spring", "summer", "autumn"]
 
 
@@ -375,6 +470,8 @@ records are public, which makes it a good place to test forecasts against realit
 <p class="warning">Use this to decide which forecast to lean on, not whether it's safe to go. A model that did
 well last winter can still be badly wrong tomorrow.</p>
 </header>
+
+{outlook_section(data.get("outlook", []))}
 
 <section aria-labelledby="wind-height">
 <h2 id="wind-height">The wind number most apps show is way too low up there</h2>

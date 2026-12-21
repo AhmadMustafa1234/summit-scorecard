@@ -32,7 +32,16 @@ def fake_data():
         for season in ("winter", "spring", "summer", "autumn")
         for candidate, mae in (("surface", 50.0), ("800hPa/linear", 12.0))
     ]
+    issued = dt.datetime(2026, 12, 21, 12, tzinfo=dt.UTC)
+    outlook = [
+        {"day": dt.date(2026, 12, 22) + dt.timedelta(days=d), "model": m, "variable": v, "issued_at": issued,
+         "value": value, "typical_error": err, "n_hours": 12}
+        for d in range(7)
+        for m in ("gfs_seamless", "ecmwf_ifs025", "gem_seamless")
+        for v, value, err in (("wind_speed", 70.0, 20.0), ("temperature", -8.0, 3.0))
+    ]  # fmt: skip
     return {
+        "outlook": outlook,
         "headline": headline,
         "observed_wind": 56.5,
         "quality": quality,
@@ -90,3 +99,10 @@ def test_camp_muir_section_credits_synoptic_and_is_skipped_without_published_fil
     ]
     section = camp_muir_section({"heights": heights, "leads": leads, "quality": quality})
     assert SYNOPTIC_CREDIT in section and "37% of hours" in section
+
+
+def test_outlook_shows_ranges_and_is_skipped_when_empty():
+    from pipeline.build_site import outlook_section
+
+    assert outlook_section([]) == ""
+    assert "50 to 90 km/h" in PAGE and "The next 7 days on Mount Washington" in PAGE

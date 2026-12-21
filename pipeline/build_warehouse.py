@@ -40,6 +40,7 @@ MODELS = [
     "marts/fct_matched_errors.sql",
     "marts/mart_matched_scores.sql",
     "marts/mart_seasonal_scores.sql",
+    "marts/mart_outlook.sql",
     "marts/mart_matched_differences.sql",
 ]
 

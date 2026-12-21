@@ -166,3 +166,11 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 - Camp Muir's anemometer reads 0.0 for 6+ hours in 37% of hours (first year), so those hours are flagged and left out; gusts in those hours too (same sensor). This likely removes stormy, iced hours, so Camp Muir wind scores may flatter the forecasts, and the page says so.
 - No bias correction for Camp Muir yet: one year can't both train and test. Revisit at the end of 2027 with two years.
 - GEM's pressure-level winds at Camp Muir are almost identical to its 10 m wind (levels at or under its terrain), so its height comparison there is not meaningful.
+
+## 2026-12-21: A corrected 7-day outlook on the results page
+
+- What: `mart_outlook` applies the seasonal linear correction (2024 fit, tested 2025-26) to the latest daily pull, by lead day, with each model's out-of-sample MAE as the "give or take". The page shows daytime (7 am to 7 pm Eastern) averages per day as a chart and a range table.
+- Why: it turns the scorecard into a planning tool, which is the brief's Phase 3 planner, using only what was validated. The raw 10 m forecast this week says 9-12 km/h; corrected, it's about 60-70 km/h, which is what makes the project's point.
+- Limits stated on the page: ranges are plus or minus the typical error (real conditions often fall outside), gusts run higher, and daily-pull leads count from fetch time while the corrections' leads count from the model run (a few hours' difference).
+- Not included: free-air (800 hPa) corrected wind by lead, which needs lead-specific training data from the daily pressure-level pulls (about a year).
+- A bug found while building it: page queries didn't filter by location, so Camp Muir rows leaked into Mount Washington sentences in local builds (not in CI, which has no Camp Muir observations). All page queries now filter by location.

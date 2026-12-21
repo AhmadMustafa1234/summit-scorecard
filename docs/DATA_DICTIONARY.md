@@ -109,6 +109,9 @@ Key: (`comparison`, `location`, `variable`, `lead_days`, `held_fixed`, `candidat
 ### mart_seasonal_scores
 Key: (`comparison`, `location`, `variable`, `lead_days`, `held_fixed`, `candidate`, `season`). `n_hours`, `n_days`, `bias`, `mae` on matched hours, by meteorological season of the valid time (`season_of` macro: winter = Dec-Feb). Compare candidates within a season, not across seasons.
 
+### mart_outlook
+Key: (`location`, `model`, `variable`, `valid_at`) for the latest daily pull. Mount Washington only (the location with lead-specific corrections), Open-Meteo GFS/ECMWF/GEM, 10 m wind and 2 m temperature. `raw_value`, `corrected_value` (seasonal linear correction for the hour's season and lead day; lead 0 uses the lead 1 fit; wind floored at 0), `typical_error` (that model's out-of-sample MAE after correction at that lead). The page averages it over 7 am to 7 pm Eastern for each day after the fetch day.
+
 ### mart_matched_differences
 Key: (`comparison`, `location`, `variable`, `lead_days`, `held_fixed`, `candidate_a`, `candidate_b`), with `candidate_a` < `candidate_b` alphabetically.
 - `mae_a`, `mae_b`, `mae_difference` (= a - b; negative means A is better), `n_hours`, `n_weeks`.
