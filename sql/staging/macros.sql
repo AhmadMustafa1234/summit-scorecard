@@ -31,3 +31,9 @@ case
     when month(ts) in (6, 7, 8) then 'summer'
     else 'autumn'
 end;
+
+-- The three models collected daily and scored over the full history. Other
+-- models exist only in the past-forecast backfill, start later, and are
+-- compared separately (comparison 'models_extended' in fct_matched_errors).
+create or replace macro is_core_model(model) as
+model in ('gfs_seamless', 'ecmwf_ifs025', 'gem_seamless');

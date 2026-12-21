@@ -29,7 +29,7 @@ def add_pairs(connection, start, forecast_observed, variable="wind_speed"):
     for hour, (forecast, observed) in enumerate(forecast_observed):
         connection.execute(
             "insert into fct_forecast_observation_pairs values "
-            "('open_meteo', 'historical', 'mount_washington', 'gfs', '800hPa', ?, null, 0, ?, 'MWN', ?, ?, ?)",
+            "('open_meteo', 'historical', 'mount_washington', 'gfs_seamless', '800hPa', ?, null, 0, ?, 'MWN', ?, ?, ?)",
             [variable, start + dt.timedelta(hours=hour), forecast, observed, forecast - observed],
         )
 

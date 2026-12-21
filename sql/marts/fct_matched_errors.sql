@@ -9,6 +9,10 @@
 --   levels: which vertical level represents the summit? Candidates are
 --           levels within one model (held_fixed = the model), from the
 --           historical record (about lead 0).
+--   models_extended: every model in the past-forecast backfill, including ones
+--           whose archive starts later (to 2025-02), as forecast. Matched hours
+--           are limited to the window they all cover, so this answers "which
+--           model is best lately", not over the full history.
 --   corrected_models, corrected_levels: the same two questions after bias
 --           correction. Candidates are '<model or level>/<correction>'
 --           (raw, additive, linear), test period only (2025-01-01 on).
@@ -32,6 +36,25 @@ with candidates as (
         dataset = 'previous_runs'
         and level = 'surface'
         and variable in ('temperature', 'wind_speed')
+        and is_core_model(model)
+
+    union all
+
+    select
+        'models_extended' as comparison,
+        location,
+        variable,
+        lead_days,
+        level as held_fixed,
+        model as candidate,
+        valid_at,
+        error
+    from fct_forecast_observation_pairs
+    where
+        dataset = 'previous_runs'
+        and level = 'surface'
+        and variable in ('temperature', 'wind_speed')
+        and location = 'mount_washington'
 
     union all
 

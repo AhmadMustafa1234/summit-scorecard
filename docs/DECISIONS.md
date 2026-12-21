@@ -180,3 +180,10 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 - The windiest day in the test years (2025-26) with a full day of forecasts, plus the day before, is chosen automatically, not hand-picked: currently 17-18 February 2025 (summit averaged 154 km/h, peak 215 km/h). It shows GFS 10 m wind made a day ahead (44 km/h on average) and the same forecast corrected (109 km/h).
 - Why: averages hide what a bad day looks like, and the chart shows both points at once: the raw number is badly wrong, and correction closes about half the gap but still undersells extreme days.
 - Wording avoids safety advice ("enough to tell you not to go" was cut), in line with the page's disclaimer.
+
+## 2026-12-21: Six more models in the past-forecast scorecard, compared separately
+
+- Probed on 2026-12-21 (Previous Runs API, Mount Washington): JMA from 2024-01-02 (leads 1-7, no gusts), ICON from 2024-01-19 (1-6), CMA from 2024-01-19 (1-4), UKMO from 2024-08-16 (1-6), NOAA NBM from 2024-10-09 (1-7), ECMWF AIFS (AI model) from 2025-02-18 (1-7). Not used: AIGFS and ARPEGE (start 2026), HRRR (1 day ahead only), BOM ACCESS (discontinued).
+- Backfill only (`EXTRA_PREVIOUS_RUNS_MODELS`), Mount Washington only; daily collection stays at the three core models. Estimated load about 2,500 weighted calls, inside Open-Meteo's free limits.
+- `is_core_model` (macros.sql) keeps the existing comparisons and corrections on GFS, ECMWF and GEM over their full history. The extra models go to a new `models_extended` comparison, matched over the window every model covers (from about 2025-02), so a late-starting model can't shrink the main results.
+- Corrections stay core-only: the extra models lack a full 2024 training year.

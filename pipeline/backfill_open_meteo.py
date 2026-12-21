@@ -36,6 +36,20 @@ BACKFILL_LOCATIONS = {
     "mount_washington": dt.date(2024, 1, 1),  # IEM KMWN
     "camp_muir": dt.date(2025, 12, 1),  # Synoptic MU101, Open Access year from 2025-12-21
 }
+# More models for the past-forecast scorecard at Mount Washington only. Each was
+# probed on 2026-12-21 (DATA_SOURCES.md): archive start dates differ, from
+# 2024-01 (JMA) to 2025-02 (AIFS), and some stop short of 7 days ahead. Not
+# collected daily; the main three are.
+EXTRA_PREVIOUS_RUNS_MODELS = {
+    "mount_washington": [
+        "jma_seamless",
+        "icon_seamless",
+        "cma_grapes_global",
+        "ukmo_seamless",
+        "ncep_nbm_conus",
+        "ecmwf_aifs025_single",
+    ],
+}
 LEAD_DAYS = range(1, 8)
 PAUSE_SECONDS = 2  # be polite to the free API between requests
 
@@ -94,7 +108,8 @@ def backfill(
     failures = []
     for location, observations_start in BACKFILL_LOCATIONS.items():
         coords = LOCATIONS[location]
-        for model in OPEN_METEO_MODELS:
+        extra = EXTRA_PREVIOUS_RUNS_MODELS.get(location, []) if dataset == "previous_runs" else []
+        for model in OPEN_METEO_MODELS + extra:
             for month in finished_months(max(first, observations_start), today):
                 path = raw_path(dataset, location, model, month)
                 if path.exists():

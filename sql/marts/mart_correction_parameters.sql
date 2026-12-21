@@ -17,7 +17,8 @@
 -- errors that grow with the forecast, like wind that is under-forecast more
 -- the stronger it blows.
 --
--- Only the backfills are used: they have a full training year. Daily pulls
+-- Only the backfills and the three core models are used: they have a full
+-- training year (the extra models start later in 2024 or in 2025). Daily pulls
 -- can be corrected with these parameters later, matched by model, level,
 -- variable, lead day and season.
 create or replace table mart_correction_parameters as
@@ -29,6 +30,7 @@ with training_pairs as (
     where
         dataset in ('previous_runs', 'historical')
         and variable in ('temperature', 'wind_speed')
+        and is_core_model(model)
         and valid_at >= timestamptz '2024-01-01 00:00:00+00'
         and valid_at < timestamptz '2025-01-01 00:00:00+00'
 ),
