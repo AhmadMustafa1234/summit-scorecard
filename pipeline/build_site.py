@@ -13,6 +13,7 @@ import csv
 import datetime as dt
 import html
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import duckdb
 
@@ -103,6 +104,27 @@ def load(connection) -> dict:
             group by all
             having count(*) = 12
             order by day, model, variable
+            """,
+        ),
+        "storm": query(
+            connection,
+            """
+            with gfs as (
+                select valid_at, correction, corrected_value, observed_value
+                from fct_corrected_errors
+                where dataset = 'previous_runs' and location = 'mount_washington' and model = 'gfs_seamless'
+                  and variable = 'wind_speed' and lead_days = 1 and correction in ('raw', 'seasonal_linear')
+            ),
+            windiest_day as (
+                select cast(valid_at as date) as day
+                from gfs where correction = 'raw'
+                group by 1 having count(*) = 24
+                order by avg(observed_value) desc limit 1
+            )
+            select valid_at, correction, corrected_value, observed_value
+            from gfs, windiest_day
+            where valid_at >= windiest_day.day - interval 1 day and valid_at < windiest_day.day + interval 1 day
+            order by valid_at, correction
             """,
         ),
         "leads": query(
@@ -323,6 +345,71 @@ year-long summaries are published here; the hourly station data stays private un
 # ---------- page ----------
 
 
+def storm_section(rows: list[dict]) -> str:
+    """Forty-eight hours of the windiest stretch in the test period: measured, forecast, corrected."""
+    if not rows:
+        return ""
+    hours = sorted({r["valid_at"] for r in rows})
+    observed = {r["valid_at"]: r["observed_value"] for r in rows}
+    raw = {r["valid_at"]: r["corrected_value"] for r in rows if r["correction"] == "raw"}
+    corrected = {r["valid_at"]: r["corrected_value"] for r in rows if r["correction"] == "seasonal_linear"}
+    width, height, left, right, top, bottom = 700, 260, 40, 96, 20, 30
+    y_max = 20 * (int(max(observed.values())) // 20 + 1)
+
+    def x_at(i: int) -> float:
+        return left + (width - left - right) * i / (len(hours) - 1)
+
+    def y_at(value: float) -> float:
+        return height - bottom - (height - bottom - top) * value / y_max
+
+    eastern = ZoneInfo("America/New_York")
+    parts = [f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="Wind during the storm, hour by hour">']
+    for tick in axis_ticks(y_max, 40):
+        y = y_at(tick)
+        parts.append(f'<line class="grid" x1="{left}" x2="{width - right}" y1="{y:.1f}" y2="{y:.1f}"/>')
+        parts.append(f'<text class="tick" x="{left - 6}" y="{y + 4:.1f}" text-anchor="end">{tick:g}</text>')
+    for i, hour in enumerate(hours):
+        local = hour.astimezone(eastern)
+        if local.hour in (0, 12):
+            label = f"{local:%a} {'midnight' if local.hour == 0 else 'noon'}"
+            parts.append(f'<text class="tick" x="{x_at(i):.1f}" y="{height - 10}" text-anchor="middle">{label}</text>')
+    lines = [
+        ("storm-observed", observed, "What the summit measured"),
+        ("storm-raw", raw, "The app, a day ahead"),
+        ("storm-corrected", corrected, "Corrected"),
+    ]
+    end_labels = []
+    for css, values, name in lines:
+        points = " ".join(f"{x_at(i):.1f},{y_at(values[h]):.1f}" for i, h in enumerate(hours) if h in values)
+        parts.append(f'<polyline class="{css}" points="{points}"><title>{name}</title></polyline>')
+        end_labels.append([y_at(values[hours[-1]]), name])
+    end_labels.sort()
+    for i in range(1, len(end_labels)):
+        end_labels[i][0] = max(end_labels[i][0], end_labels[i - 1][0] + 13)
+    for y, name in end_labels:
+        parts.append(f'<text class="end-label" x="{x_at(len(hours) - 1) + 8:.1f}" y="{y + 4:.1f}">{name}</text>')
+    parts.append("</svg>")
+
+    def mean(values):
+        return sum(values.values()) / len(values)
+
+    start = hours[0].astimezone(eastern)
+    peak = max(observed.values())
+    return f"""<section aria-labelledby="storm">
+<h2 id="storm">One storm, hour by hour</h2>
+<p>Averages hide what a bad day feels like. Here's the windiest stretch in the test years, starting
+{start:%-d %B %Y}. The summit averaged {mean(observed):.0f} km/h for two days and peaked at {peak:.0f} km/h.
+The forecast an app would have shown you the day before said {mean(raw):.0f} km/h on average. Corrected, the
+same forecast said {mean(corrected):.0f}: much closer, but still short. On the
+worst days, even a corrected forecast undersells the wind.</p>
+<figure class="wide">{"".join(parts)}</figure>
+<p class="note">Mount Washington, hourly wind in km/h. Forecast: GFS 10 m wind made one day ahead; corrected
+with the seasonal linear correction fitted on 2024, so this storm was never used to fit it. Chosen
+automatically as the windiest day in 2025-26 with a full day of forecasts, plus the day before.
+Table: <code>fct_corrected_errors</code>.</p>
+</section>"""
+
+
 def outlook_chart(rows: list[dict], variable: str, title: str, unit: str, y_min: float, y_max: float, step: float):
     """Daytime average per day, one line per model, days along the bottom."""
     days = sorted({r["day"] for r in rows})
@@ -499,6 +586,8 @@ height, every model is scored on the same hours. Left: {raw_levels[0]["first_day
 {table(["Model", "Height", "Error (km/h)", "Version", "Hours"], level_rows, "Show the numbers")}
 </section>
 
+{storm_section(data.get("storm", []))}
+
 {season_section(data["seasons"])}
 
 <section aria-labelledby="by-lead">
@@ -612,6 +701,10 @@ table { border-collapse: collapse; margin-top: 0.5rem; }
 th, td { text-align: left; padding: 0.2rem 1rem 0.2rem 0; border-bottom: 1px solid var(--rule); }
 th { font-weight: 600; }
 .plain { padding-left: 1.1rem; }
+.storm-observed { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+.storm-raw { fill: none; stroke: var(--s1); stroke-width: 2; stroke-dasharray: 5 4; }
+.storm-corrected { fill: none; stroke: var(--s1); stroke-width: 2; }
+figure.wide { margin: 1rem 0; }
 .compact { font-size: 0.95rem; margin: 1rem 0 0.5rem; }
 .compact td { text-align: right; }
 footer {

@@ -106,3 +106,20 @@ def test_outlook_shows_ranges_and_is_skipped_when_empty():
 
     assert outlook_section([]) == ""
     assert "50 to 90 km/h" in PAGE and "The next 7 days on Mount Washington" in PAGE
+
+
+def test_storm_section_reports_measured_forecast_and_corrected():
+    from pipeline.build_site import storm_section
+
+    assert storm_section([]) == ""
+    start = dt.datetime(2025, 2, 17, tzinfo=dt.UTC)
+    rows = []
+    for hour in range(48):
+        at = start + dt.timedelta(hours=hour)
+        rows += [
+            {"valid_at": at, "correction": "raw", "corrected_value": 40.0, "observed_value": 150.0},
+            {"valid_at": at, "correction": "seasonal_linear", "corrected_value": 100.0, "observed_value": 150.0},
+        ]
+    section = storm_section(rows)
+    assert "averaged 150 km/h" in section and "said 40 km/h" in section and "said 100" in section
+    assert "noon" in section and "midnight" in section

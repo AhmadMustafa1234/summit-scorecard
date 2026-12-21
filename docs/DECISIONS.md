@@ -174,3 +174,9 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 - Limits stated on the page: ranges are plus or minus the typical error (real conditions often fall outside), gusts run higher, and daily-pull leads count from fetch time while the corrections' leads count from the model run (a few hours' difference).
 - Not included: free-air (800 hPa) corrected wind by lead, which needs lead-specific training data from the daily pressure-level pulls (about a year).
 - A bug found while building it: page queries didn't filter by location, so Camp Muir rows leaked into Mount Washington sentences in local builds (not in CI, which has no Camp Muir observations). All page queries now filter by location.
+
+## 2026-12-21: "One storm, hour by hour" on the results page
+
+- The windiest day in the test years (2025-26) with a full day of forecasts, plus the day before, is chosen automatically, not hand-picked: currently 17-18 February 2025 (summit averaged 154 km/h, peak 215 km/h). It shows GFS 10 m wind made a day ahead (44 km/h on average) and the same forecast corrected (109 km/h).
+- Why: averages hide what a bad day looks like, and the chart shows both points at once: the raw number is badly wrong, and correction closes about half the gap but still undersells extreme days.
+- Wording avoids safety advice ("enough to tell you not to go" was cut), in line with the page's disclaimer.
