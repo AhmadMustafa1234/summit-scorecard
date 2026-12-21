@@ -26,7 +26,8 @@ def fake_data():
         for lead in range(1, 8)
     ]  # fmt: skip
     headline = {"worst_bias": -51.2, "best_bias": -35.6, "first_day": FIRST, "last_day": LAST, "min_days": 1000}
-    return {"headline": headline, "observed_wind": 56.5, "levels": levels, "leads": leads}
+    quality = {"flagged": 3, "checked": 51302}
+    return {"headline": headline, "observed_wind": 56.5, "quality": quality, "levels": levels, "leads": leads}
 
 
 PAGE = render(fake_data(), dt.date(2026, 12, 21))

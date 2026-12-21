@@ -130,3 +130,11 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 - Deploy: `pages.yml` rebuilds the warehouse from raw files and publishes only if every data test passes. It runs after each collect run (pushes made with the workflow token don't trigger other workflows) and on code changes.
 - Actions added: GitHub's own `configure-pages` v6.0.0 (45bfe01), `upload-pages-artifact` v5.0.1 (184611a) and `deploy-pages` v5.0.1 (368f825), first-party and pinned by commit.
 - Copy is first person in Ahmad's voice, as a draft for him to rewrite.
+
+## 2026-12-21: Flag suspect observations and leave them out of scoring
+
+- What: `int_observations_checked` (new `sql/intermediate/` layer) flags one-hour spikes and stuck sensors. `fct_forecast_observation_pairs` uses only unflagged rows, and `mart_observation_quality` counts every exclusion (the brief: never drop data silently).
+- Thresholds came from the data, not guesses. Spike: 8 °C and 50 km/h, catching the clear bad reports (-12, -24, -11 °C; 57, 130, 76 km/h) but not smaller wind lulls that may be real. Stuck: just above the longest run seen in about 3 years at KMWN (wind 5 h → limit 6; temperature 21 h → limit 24).
+- A first version used 6 h for temperature and flagged 4,498 hours (18%), because KMWN reports whole degrees and the summit often holds one degree for hours in fog. Caught by looking at the output before shipping.
+- Result at KMWN: 3 of 51,303 temperature and wind readings flagged. Headline numbers unchanged. The rules matter more for the Cascades (Camp Muir's wind read 0.0 for at least a week in December 2026).
+- Not attempted: icing detection from the observation text (remarks) and checks against neighbouring stations. KMWN shows no sign of a stuck or zeroed wind sensor, so there was nothing to tune them on.

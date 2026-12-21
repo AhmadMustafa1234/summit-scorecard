@@ -56,6 +56,14 @@ def load(connection) -> dict:
             where variable = 'wind_speed' and observed_hour < timestamptz '2026-12-01 00:00:00+00'
             """,
         )[0]["mean_wind"],
+        "quality": query(
+            connection,
+            """
+            select count(*) filter (where flag is not null) as flagged, count(*) as checked
+            from int_observations_checked
+            where station = 'MWN' and variable in ('temperature', 'wind_speed')
+            """,
+        )[0],
         "levels": query(
             connection,
             """
@@ -301,6 +309,10 @@ higher-level forecasts every day in December 2026, so that comparison is coming.
 save the National Weather Service's point forecast every morning.</li>
 <li>Observations are Mount Washington's hourly summit reports (station KMWN), from the Iowa Environmental
 Mesonet's archive.</li>
+<li>Before scoring, I throw out readings that look broken: one-hour spikes that snap straight back, and
+sensors stuck on one value. So far that's {data["quality"]["flagged"]} of {data["quality"]["checked"]:,}
+temperature and wind readings. They're counted in <code>mart_observation_quality</code>, not quietly
+dropped.</li>
 <li>Each forecast hour is matched to the report closest to it. Models are only compared on hours all of them
 cover, so none gets an easier stretch of weather.</li>
 <li>Forecast errors come in streaks that last days. To judge whether a gap between models is real, I resample

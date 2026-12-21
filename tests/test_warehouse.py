@@ -196,6 +196,24 @@ def test_pair_error_is_forecast_minus_observed(project):
     assert result == [("nws", 0.0, 0.0, 0.0), ("open_meteo", 1.0, 0.0, 1.0)]
 
 
+def test_flagged_observation_is_not_scored(project):
+    # 12:53 rounds to 13:00, the hour both forecasts are valid for. 14 °F (-10 °C)
+    # between two 32 °F (0 °C) hours is a one-hour spike, so nothing pairs with it.
+    write_gz(
+        project / "data/raw/iem_asos/MWN/2026-12-20.csv.gz",
+        "station,valid,tmpf,sknt,gust,p01i\n"
+        "MWN,2026-12-20 11:53,32.00,10.00,M,M\n"
+        "MWN,2026-12-20 12:53,14.00,10.00,M,M\n"
+        "MWN,2026-12-20 13:53,32.00,10.00,M,M\n",
+    )
+    connection = build_in_memory()
+    assert rows(connection, "select count(*) from fct_forecast_observation_pairs where variable = 'temperature'") == [
+        (0,)
+    ]
+    quality = rows(connection, "select flag, n_hours from mart_observation_quality where variable = 'temperature'")
+    assert sorted(quality) == [("ok", 2), ("spike", 1)]
+
+
 def test_source_switching_units_fails_a_data_test(project):
     write_gz(
         project / "data/raw/nws/mount_washington/2026-12-20.json.gz",

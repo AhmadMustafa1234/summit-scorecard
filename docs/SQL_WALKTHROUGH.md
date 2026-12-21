@@ -55,6 +55,12 @@ New ideas: a three-table inner join.
 - Which rows disappear in an inner join? (Think: Baker forecasts, gust forecasts in calm hours.)
 - Sign check: the forecast says -5 °C, the observation says -3 °C. What's the error, and does "positive bias" mean too warm or too cold?
 
+### 5b. `intermediate/int_observations_checked.sql`
+New ideas: `lag` and `lead` to look at neighbouring rows, a named `window`, and the "gaps and islands" trick (`observed_hour - row_number()` is constant across a run of identical values).
+- Why does a spike need to jump away from *both* neighbours? What real weather would a one-sided rule wrongly flag?
+- The first version flagged 4,498 temperature hours as stuck. Why was 6 hours the wrong limit for temperature at KMWN? (Look at what fraction of readings are whole degrees.)
+- Exercise: write a query that lists the 5 longest runs of identical wind speed at MWN, with start time and length. Hint: reuse the `run_id` idea.
+
 ### 6. `mart_scorecard.sql`
 New ideas: aggregation with `count(distinct ...)`, `avg`, `sqrt`.
 - What's the difference between `bias` and `mae`? Can bias be 0 while MAE is large?

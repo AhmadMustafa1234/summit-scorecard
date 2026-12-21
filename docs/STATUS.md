@@ -95,11 +95,21 @@ Nothing half-done. Both backfills finished, and `make build` passes all data tes
 - Repo: https://github.com/AhmadMustafa1234/summit-scorecard (public; old history archived privately).
 - Results page: https://ahmadmustafa1234.github.io/summit-scorecard/, rebuilt after each daily collection and only published if all data tests pass.
 
+## Roadmap (Ahmad: "keep building, make it as big as possible", 2026-12-21)
+
+Each layer is finished, tested and published before the next.
+1. ~~Data-quality flags~~ (done 2026-12-21: 3 of 51,303 readings flagged, results unchanged).
+2. Precipitation and seasonal scoring: did it snow when forecast (hit rate, false alarms, Brier score), and is the forecast worse in winter?
+3. More models from Open-Meteo's archive (ICON, UKMO and others, if their history covers 2024): cheap, and makes the scorecard far more complete.
+4. NWS scoring, once a few weeks of daily pulls exist. It's the forecast most climbers read.
+5. Planner page: pick a summit day, see every forecast and a realistic range built from past errors.
+6. The Cascades and more summits, as access arrives.
+
 ## Next 3 tasks
 
-1. Ahmad: read the results page and rewrite its text in your own words (`pipeline/build_site.py`, the `render` function). It's a first-person draft.
+1. Precipitation and seasonal scoring (roadmap 2).
 2. Watch the first scheduled runs (2026-12-22 onward) for 7 clean days. Note: on 2026-12-21 ~19:20 UTC the Iowa Environmental Mesonet was unreachable (also from Ahmad's Mac), so the manual collect run failed on observations. The collector re-requests the last 7 days, so this should heal by itself. Check that 2026-12-20/21 KMWN files appear.
-3. Cascades data gate (due 2027-01-31): wait for replies from NWAC, Synoptic (Open Access) and MWOBS, all emailed 2026-12-21. Meanwhile Ahmad downloads one Camp Muir season CSV by hand from the NWAC portal so we can see its columns. If no reply by about 2027-01-10, follow up.
+3. Ahmad: read the results page and rewrite its text in your own words (`pipeline/build_site.py`, the `render` function). It's a first-person draft. Then the Cascades data gate: wait for replies (follow up about 2027-01-10) and download one Camp Muir season CSV by hand.
 
 Smaller follow-ups: check Open-Meteo's docs on what `gfs_seamless` blends at short leads (explains the lead-1 jump); try a seasonal correction if the linear residuals show a seasonal pattern.
 

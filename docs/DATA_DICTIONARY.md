@@ -69,6 +69,12 @@ All forecasts in one shape. Key: (`source`, `dataset`, `location`, `model`, `lev
 ### fct_forecast_observation_pairs
 `fct_forecasts` rows that have an observation at the same location (through `stg_locations.obs_station`), hour and variable. Adds `station`, `forecast_value`, `observed_value`, `error` = forecast − observed.
 
+### int_observations_checked
+Key: same as `stg_observations`. Every observation plus `flag`: null if fine, `spike` (a one-hour jump away from both neighbours that snaps back: 8 °C, 50 km/h) or `stuck` (identical value for 24 h temperature, 6 h wind). Not applied to precipitation or gusts. Only rows with `flag` null are scored (`fct_forecast_observation_pairs`).
+
+### mart_observation_quality
+Key: (`station`, `variable`, `flag`), with `flag = 'ok'` for clean rows. `n_hours`, `first_day`, `last_day`. Everything left out of scoring is counted here.
+
 ### mart_scorecard
 Key: (`source`, `dataset`, `model`, `location`, `variable`, `level`, `lead_days`). Temperature and wind only.
 - `n_pairs` (hours), `n_days` (distinct UTC days, the more honest sample size), `first_day`, `last_day`.
