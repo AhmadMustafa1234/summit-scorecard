@@ -15,7 +15,8 @@ Phase 0: feasibility spike and setup. Data gate deadline: **2027-01-31**.
 - NWS User-Agent now reads its contact from the `NWS_CONTACT` env var. The script refuses to run without it.
 - Private GitHub repo created: github.com/AhmadMustafa1234/summit-scorecard (branch `master`).
 - Daily collector `pipeline/collect_forecasts.py`, for NWS and Open-Meteo at Washington, Baker and Rainier. 9 tests pass. A live run on 2026-12-21 saved all 6 files (76 KB) to a scratch folder, not the repo.
-- Workflows: `collect.yml` (daily at 12:15 UTC, plus a manual trigger) and `tests.yml` (on push).
+- Workflows: `collect.yml` (daily at 12:15 UTC, plus a manual trigger) and `tests.yml` (on push). `NWS_CONTACT` secret set.
+- First collection on GitHub: manual run on 2026-12-21 around 03:25 UTC saved all 6 files and committed them. Day 1 of 7 for the Phase 1 bar. The fetch is off-schedule (03:25, not 12:15 UTC), which the files record.
 
 ## Early evidence (8 hours of data, not a finding yet)
 
@@ -37,7 +38,7 @@ Nothing half-done.
 
 ## Next 3 tasks
 
-1. Confirm the first scheduled run succeeds on GitHub (needs the `NWS_CONTACT` repo secret), then watch for 7 straight unattended days with no duplicates (the Phase 1 done bar).
+1. Confirm the first *scheduled* run (2026-12-22 12:15 UTC) succeeds, then watch for 7 straight unattended days with no duplicates (the Phase 1 done bar).
 2. Observation ingestion: daily KMWN pull from IEM, in the same raw-file style.
 3. Check IEM KMWN history depth, Open-Meteo's exact backfill start date and its terms and rate limits, and which pressure levels each model provides.
 
@@ -45,7 +46,6 @@ Also in Phase 0, still to do: draft the NWAC and Mount Washington Observatory em
 
 ## Open questions for Ahmad
 
-- `NWS_CONTACT` repo secret: Ahmad to set it (`gh secret set NWS_CONTACT --body "$NWS_CONTACT"`). Until then the daily run fails for NWS but still saves Open-Meteo.
 - Exercise still open: the primary key for a staging table built from the NWS gridpoint `temperature.values`.
 
 ## 5 hrs/week mode (from 2027-03-26 if needed)
