@@ -10,9 +10,10 @@ mkdir -p "$OUT"
 
 LAT=44.2706
 LON=-71.3033
-# NWS asks for a User-Agent that identifies the app. A contact address is
-# recommended; we add one before the daily collector goes live (see STATUS.md).
-UA="summit-scorecard-phase0 (personal research project)"
+# NWS requires a User-Agent that identifies the app and gives a contact, so
+# they can reach us instead of blocking us. The contact comes from the
+# NWS_CONTACT environment variable so it never sits in the code.
+UA="summit-scorecard (${NWS_CONTACT:?Set NWS_CONTACT to a contact email, e.g. export NWS_CONTACT=you@example.com})"
 OM="https://previous-runs-api.open-meteo.com/v1/forecast?latitude=$LAT&longitude=$LON&timezone=UTC"
 
 echo "Open-Meteo Previous Runs: surface variables, lead offsets 0/1/3 days"

@@ -11,6 +11,8 @@ Phase 0: feasibility spike and setup. Data gate deadline: **2027-01-31**.
 - Repo created with the docs skeleton, `make probe` and `scripts/phase0_probe.sh`.
 - Called Open-Meteo Previous Runs, the NWS gridpoint API, NWS station metadata and the IEM ASOS archive for Mount Washington. Raw responses are in `data/raw/phase0/`. Findings are in `docs/DATA_SOURCES.md`.
 - Confirmed that KMWN hourly observations can be downloaded from IEM, at least for recent days.
+- `uv` and `gh` installed with Homebrew. Bare uv project pinned to Python 3.12 (`uv run python --version` → 3.12.16).
+- NWS User-Agent now reads its contact from the `NWS_CONTACT` env var. The script refuses to run without it.
 
 ## Early evidence (8 hours of data, not a finding yet)
 
@@ -32,7 +34,7 @@ Nothing half-done.
 
 ## Next 3 tasks
 
-1. Get `uv` installed (needs Ahmad's OK, because it's a global install), set up the Python project, and write a first daily collector that saves the NWS gridpoint JSON and the Open-Meteo pressure-level and surface forecasts as dated raw files. Both are unrecoverable if missed, so this comes before everything else.
+1. Write a first daily collector that saves the NWS gridpoint JSON and the Open-Meteo pressure-level and surface forecasts as dated raw files. Both are unrecoverable if missed, so this comes before everything else.
 2. Decide where collected data lives durably, with size math (raw NWS gridpoint is about 255 KB per pull), and schedule the collector on GitHub Actions.
 3. Check IEM KMWN history depth, Open-Meteo's exact backfill start date and its terms and rate limits, and which pressure levels each model provides.
 
@@ -40,9 +42,7 @@ Also in Phase 0, still to do: draft the NWAC and Mount Washington Observatory em
 
 ## Open questions for Ahmad
 
-- OK to install `uv` system-wide (Homebrew or the official installer)? Your Python is 3.14 and the brief says 3.12, which `uv` can manage per project.
-- Is there a contact address you want in the NWS User-Agent, for example a project GitHub URL? NWS recommends one. I won't add your email without asking.
-- Does this repo go on GitHub now, public or private? GitHub Actions scheduling needs it there.
+- Private GitHub repo: waiting on Ahmad to sign in to `gh` (browser sign-in). Then `gh repo create summit-scorecard --private --source . --push`.
 
 ## 5 hrs/week mode (from 2027-03-26 if needed)
 
