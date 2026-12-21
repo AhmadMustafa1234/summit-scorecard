@@ -47,3 +47,8 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 
 - Alternatives: run pytest before collecting in the same workflow.
 - Reason: a broken test must not cost a day of unrecoverable data. Tests run in their own workflow on every code push.
+
+## 2026-12-21: Observations saved one file per station per UTC day, backfilled from 2024-01-01
+
+- Alternatives: one file per collection run; monthly files.
+- Reason: the file name is the grain, so a missing file is a visible gap. Backfill uses one request per station for the whole missing range, then splits it by day. Only finished UTC days are saved, so a partial day never gets frozen in a file. 2024-01-01 is before the Open-Meteo backfill starts, so every backfilled forecast has observations to compare against.

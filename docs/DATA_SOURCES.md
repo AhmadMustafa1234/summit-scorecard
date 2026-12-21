@@ -44,8 +44,11 @@ Evidence for each claim is a file in `data/raw/phase0/`, produced by `make probe
 - Terms: **to record**.
 - What we saw (`iem_asos_mwn.csv`): 49 rows for 2026-12-17..18 UTC (about one per hour, plus extra reports), reported at irregular minutes such as :47, :50, :53 and :55, not on the hour. Fields: temperature °F, wind knots, gust knots. Gust is `M` (missing) when no gust was reported.
 - `day2=19` returned data through 2026-12-18 23:50, so the end date is exclusive.
-- History depth: **unknown**, not tested yet.
-- Status: **verified** for recent data.
+- History depth: the IEM station record says the archive starts 1972-12-31, but it has holes (2005-01-15 returned no rows).
+- 2024-01-01 to 2026-12-20 checked month by month, routine hourly reports (`report_type=3`): 90 to 100% of hours present every month (lowest 2025-04 and 2026-02 at about 90%). Missing temperature or wind values within present reports: 0 to 1 a month.
+- **Gap found: 2026-12-20 has no routine reports at all** (checked 2026-12-21 03:27 UTC). Reports resume 2026-12-21 02:50 UTC.
+- `p01i` (hourly precipitation) is collected, but the Mount Washington gauge is known to under-catch blowing snow. Treat precipitation occurrence there as low confidence until we check it.
+- Status: **verified**. Daily collection and a backfill from 2024-01-01 run through `pipeline/collect_observations.py`.
 
 ## Open-Meteo Forecast API (live, used by the daily collector)
 

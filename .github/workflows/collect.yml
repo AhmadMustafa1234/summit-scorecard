@@ -1,7 +1,8 @@
-# Daily forecast collection. NWS and live pressure-level forecasts can't be
-# backfilled, so a missed day is lost for good. GitHub emails the repo owner
-# when a scheduled run fails.
-name: collect forecasts
+# Daily collection. NWS and live pressure-level forecasts can't be
+# backfilled, so a missed day is lost for good. Observations can be, so the
+# observation step refetches the last 7 days if any are missing.
+# GitHub emails the repo owner when a scheduled run fails.
+name: collect
 
 on:
   schedule:
@@ -23,13 +24,20 @@ jobs:
       - run: uv sync --locked
 
       # Save whatever succeeded even if one source failed, then fail the run.
-      - name: Collect
-        id: collect
+      - name: Collect forecasts
+        id: forecasts
         env:
           NWS_CONTACT: ${{ secrets.NWS_CONTACT }}
         run: |
           set +e
           uv run python -m pipeline.collect_forecasts
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Collect observations
+        id: observations
+        run: |
+          set +e
+          uv run python -m pipeline.collect_observations
           echo "exit_code=$?" >> "$GITHUB_OUTPUT"
 
       - name: Commit new raw files
@@ -40,10 +48,10 @@ jobs:
           if git diff --cached --quiet; then
             echo "Nothing new to commit"
           else
-            git commit -m "data: forecasts for $(date -u +%F)"
+            git commit -m "data: collected $(date -u +%F)"
             git push
           fi
 
       - name: Fail if any source failed
-        if: steps.collect.outputs.exit_code != '0'
+        if: steps.forecasts.outputs.exit_code != '0' || steps.observations.outputs.exit_code != '0'
         run: exit 1

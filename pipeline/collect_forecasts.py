@@ -61,9 +61,9 @@ def open_meteo_url(lat: float, lon: float) -> str:
     )
 
 
-def fetch_json(client: httpx.Client, url: str, attempts: int = 4, first_wait: float = 2.0) -> dict:
-    """GET a URL and parse JSON. Retries network errors, 429 and 5xx with
-    waits of first_wait, 2x, 4x... Any other error status fails at once."""
+def get_with_retries(client: httpx.Client, url: str, attempts: int = 4, first_wait: float = 2.0) -> httpx.Response:
+    """GET a URL. Retries network errors, 429 and 5xx with waits of
+    first_wait, 2x, 4x... Any other error status fails at once."""
     for attempt in range(attempts):
         last_try = attempt == attempts - 1
         try:
@@ -75,9 +75,17 @@ def fetch_json(client: httpx.Client, url: str, attempts: int = 4, first_wait: fl
             retryable = response.status_code == 429 or response.status_code >= 500
             if not retryable or last_try:
                 response.raise_for_status()
-                return response.json()
+                return response
         time.sleep(first_wait * 2**attempt)
     raise AssertionError("unreachable")
+
+
+def fetch_json(client: httpx.Client, url: str, **retry) -> dict:
+    return get_with_retries(client, url, **retry).json()
+
+
+def fetch_text(client: httpx.Client, url: str, **retry) -> str:
+    return get_with_retries(client, url, **retry).text
 
 
 def fetch_nws(client: httpx.Client, lat: float, lon: float, **retry) -> tuple[str, dict]:
