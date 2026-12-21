@@ -15,7 +15,6 @@ Run:  uv run python -m pipeline.collect_observations            # last 7 days
 import csv
 import datetime as dt
 import gzip
-import io
 import sys
 from pathlib import Path
 
@@ -110,7 +109,7 @@ def collect(client: httpx.Client, start: dt.date, today: dt.date, **retry) -> li
 
 
 def main(argv: list[str]) -> int:
-    today = dt.datetime.now(dt.timezone.utc).date()
+    today = dt.datetime.now(dt.UTC).date()
     if argv:
         start = dt.date.fromisoformat(argv[0])
     else:

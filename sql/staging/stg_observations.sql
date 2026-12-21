@@ -24,16 +24,32 @@ with reports as (
 ),
 
 long_format as (
-    select station, observed_at, 'temperature' as variable, (cast(tmpf as double) - 32) * 5 / 9 as value
+    select
+        station,
+        observed_at,
+        'temperature' as variable,
+        (cast(tmpf as double) - 32) * 5 / 9 as value
     from reports
     union all
-    select station, observed_at, 'wind_speed', cast(sknt as double) * 1.852
+    select
+        station,
+        observed_at,
+        'wind_speed' as variable,
+        cast(sknt as double) * 1.852 as value
     from reports
     union all
-    select station, observed_at, 'wind_gust', cast(gust as double) * 1.852
+    select
+        station,
+        observed_at,
+        'wind_gust' as variable,
+        cast(gust as double) * 1.852 as value
     from reports
     union all
-    select station, observed_at, 'precipitation', if(p01i = 'T', 0.1, cast(p01i as double) * 25.4)
+    select
+        station,
+        observed_at,
+        'precipitation' as variable,
+        if(p01i = 'T', 0.1, cast(p01i as double) * 25.4) as value
     from reports
 )
 

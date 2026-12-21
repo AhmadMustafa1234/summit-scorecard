@@ -17,6 +17,7 @@ def client_counting(calls):
     def handler(request):
         calls.append(str(request.url))
         return httpx.Response(200, json={"hourly": {"time": []}})
+
     return httpx.Client(transport=httpx.MockTransport(handler))
 
 

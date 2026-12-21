@@ -16,12 +16,12 @@ with files as (
         response
     from read_json(
         'data/raw/nws/*/*.json.gz',
-        columns = {'fetched_at_utc': 'TIMESTAMPTZ', 'url': 'VARCHAR', 'response': 'JSON'},
+        columns = { 'fetched_at_utc': 'TIMESTAMPTZ', 'url': 'VARCHAR', 'response': 'JSON' },
         filename = true
     )
 ),
 
-variable_names(nws_name, variable) as (
+variable_names (nws_name, variable) as (
     values
         ('temperature', 'temperature'),
         ('windSpeed', 'wind_speed'),
@@ -44,16 +44,16 @@ intervals as (
 
 parsed as (
     select
-        location,
-        issued_at,
-        variable,
-        unit,
+        intervals.location,
+        intervals.issued_at,
+        intervals.variable,
+        intervals.unit,
         cast(split_part(entry.validTime, '/', 1) as timestamptz) as interval_start,
         -- ISO 8601 duration such as "PT5H" or "P1DT6H": days x 24 + hours
         coalesce(cast(nullif(regexp_extract(split_part(entry.validTime, '/', 2), '(\d+)D', 1), '') as integer), 0) * 24
-            + coalesce(cast(nullif(regexp_extract(split_part(entry.validTime, '/', 2), 'T(\d+)H', 1), '') as integer), 0)
+        + coalesce(cast(nullif(regexp_extract(split_part(entry.validTime, '/', 2), 'T(\d+)H', 1), '') as integer), 0)
             as interval_hours,
-        entry.value as value
+        entry.value
     from intervals
 )
 
@@ -65,5 +65,5 @@ select
     epoch(interval_start + to_hours(hour_offset) - issued_at) / 3600 as lead_hours,
     unit,
     value
-from parsed, unnest(range(interval_hours)) as hours(hour_offset)
+from parsed, unnest(range(interval_hours)) as hours (hour_offset)
 where value is not null;

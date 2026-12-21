@@ -9,7 +9,7 @@ import pytest
 
 from pipeline import collect_forecasts as cf
 
-NOW = dt.datetime(2026, 12, 21, 12, 0, tzinfo=dt.timezone.utc)
+NOW = dt.datetime(2026, 12, 21, 12, 0, tzinfo=dt.UTC)
 NWS_GRID_URL = "https://api.weather.gov/gridpoints/XXX/1,1"
 
 

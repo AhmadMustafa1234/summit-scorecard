@@ -1,13 +1,26 @@
 -- Every forecast value arrives in the unit staging assumes. A source that
 -- quietly switches units (say °F or mph) fails here instead of skewing errors.
 with units as (
-    select 'open_meteo daily_pull' as dataset, variable, unit from stg_forecasts_open_meteo
+    select
+        'open_meteo daily_pull' as dataset,
+        variable,
+        unit
+    from stg_forecasts_open_meteo
     union all
-    select 'open_meteo previous_runs', variable, unit from stg_forecasts_open_meteo_previous_runs
+    select
+        'open_meteo previous_runs' as dataset,
+        variable,
+        unit
+    from stg_forecasts_open_meteo_previous_runs
     union all
-    select 'nws daily_pull', variable, unit from stg_forecasts_nws
+    select
+        'nws daily_pull' as dataset,
+        variable,
+        unit
+    from stg_forecasts_nws
 ),
-expected(variable, unit) as (
+
+expected (variable, unit) as (
     values
         ('temperature', '°C'),
         ('temperature', 'wmoUnit:degC'),
@@ -19,6 +32,10 @@ expected(variable, unit) as (
         ('precipitation_probability', 'wmoUnit:percent'),
         ('geopotential_height', 'm')
 )
-select distinct units.dataset, units.variable, units.unit
+
+select distinct
+    units.dataset,
+    units.variable,
+    units.unit
 from units
-anti join expected using (variable, unit)
+anti join expected on units.variable = expected.variable and units.unit = expected.unit

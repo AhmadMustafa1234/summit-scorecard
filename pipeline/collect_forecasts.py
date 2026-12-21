@@ -52,7 +52,7 @@ def collection_day(now: dt.datetime) -> dt.date:
     """The UTC date a run belongs to. `now` must carry a time zone."""
     if now.tzinfo is None:
         raise ValueError("now must be time zone aware")
-    return now.astimezone(dt.timezone.utc).date()
+    return now.astimezone(dt.UTC).date()
 
 
 def raw_path(source: str, location: str, day: dt.date) -> Path:
@@ -139,7 +139,7 @@ def collect(client: httpx.Client, now: dt.datetime, **retry) -> list[str]:
                 continue
             try:
                 url, data = fetch(client, coords["lat"], coords["lon"], **retry)
-                save_raw(path, url, data, dt.datetime.now(dt.timezone.utc))
+                save_raw(path, url, data, dt.datetime.now(dt.UTC))
                 print(f"saved  {path}")
             except Exception as error:
                 failures.append(f"{source}/{location}: {error}")
@@ -154,7 +154,7 @@ def main() -> int:
         return 2
     headers = {"User-Agent": f"summit-scorecard ({contact})"}
     with httpx.Client(headers=headers, timeout=60, follow_redirects=True) as client:
-        failures = collect(client, dt.datetime.now(dt.timezone.utc))
+        failures = collect(client, dt.datetime.now(dt.UTC))
     return 1 if failures else 0
 
 

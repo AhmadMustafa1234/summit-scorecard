@@ -9,12 +9,17 @@ import pytest
 from pipeline import collect_observations as co
 
 HEADER = "station,valid,tmpf,sknt,gust,p01i"
-IEM_CSV = "\n".join([
-    HEADER,
-    "MWN,2026-12-17 22:53,10.40,74.00,89.00,0.00",
-    "MWN,2026-12-17 23:53,8.60,70.00,M,T",
-    "MWN,2026-12-18 00:53,6.80,68.00,79.00,0.01",
-]) + "\n"
+IEM_CSV = (
+    "\n".join(
+        [
+            HEADER,
+            "MWN,2026-12-17 22:53,10.40,74.00,89.00,0.00",
+            "MWN,2026-12-17 23:53,8.60,70.00,M,T",
+            "MWN,2026-12-18 00:53,6.80,68.00,79.00,0.01",
+        ]
+    )
+    + "\n"
+)
 TODAY = dt.date(2026, 12, 19)
 
 
@@ -27,6 +32,7 @@ def client_returning(text, calls):
     def handler(request):
         calls.append(str(request.url))
         return httpx.Response(200, text=text)
+
     return httpx.Client(transport=httpx.MockTransport(handler))
 
 

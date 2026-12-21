@@ -13,32 +13,53 @@ with files as (
         response
     from read_json(
         'data/raw/open_meteo_previous_runs/*/*/*.json.gz',
-        columns = {'fetched_at_utc': 'TIMESTAMPTZ', 'url': 'VARCHAR', 'response': 'JSON'},
+        columns = { 'fetched_at_utc': 'TIMESTAMPTZ', 'url': 'VARCHAR', 'response': 'JSON' },
         filename = true
     )
 ),
 
+-- One row per series. Names are parsed here, once per series, because doing
+-- it after the unnest would repeat the regex work for every hourly value.
 series as (
     select
         files.location,
         files.model,
         series.key as series_name,
+        cast(regexp_extract(series.key, '_previous_day(\d+)$', 1) as integer) as lead_days,
+        open_meteo_level(regexp_replace(series.key, '_previous_day\d+$', '')) as level,
+        open_meteo_variable(regexp_replace(series.key, '_previous_day\d+$', '')) as variable,
         files.response -> 'hourly_units' ->> series.key as unit,
-        unnest(from_json(files.response -> 'hourly' -> 'time', '["VARCHAR"]')) as valid_text,
-        unnest(from_json(series.value, '["DOUBLE"]')) as value
+        from_json(files.response -> 'hourly' -> 'time', '["VARCHAR"]') as valid_texts,
+        from_json(series.value, '["DOUBLE"]') as hourly_values
     from files, json_each(files.response -> 'hourly') as series
     where series.key <> 'time'
+),
+
+-- One row per hourly value: unnest of two equal-length lists in one select
+-- pairs them up row by row.
+hourly as (
+    select
+        location,
+        model,
+        series_name,
+        lead_days,
+        level,
+        variable,
+        unit,
+        unnest(valid_texts) as valid_text,
+        unnest(hourly_values) as value
+    from series
 )
 
 select
     location,
     model,
-    cast(regexp_extract(series_name, '_previous_day(\d+)$', 1) as integer) as lead_days,
-    open_meteo_level(regexp_replace(series_name, '_previous_day\d+$', '')) as level,
-    open_meteo_variable(regexp_replace(series_name, '_previous_day\d+$', '')) as variable,
+    lead_days,
+    level,
+    variable,
     timezone('UTC', strptime(valid_text, '%Y-%m-%dT%H:%M')) as valid_at,
     unit,
     value,
     series_name
-from series
+from hourly
 where value is not null;

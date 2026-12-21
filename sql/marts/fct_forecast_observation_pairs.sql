@@ -26,6 +26,7 @@ from fct_forecasts as forecasts
 inner join stg_locations as locations
     on forecasts.location = locations.location
 inner join stg_observations as observations
-    on locations.obs_station = observations.station
-    and forecasts.valid_at = observations.observed_hour
-    and forecasts.variable = observations.variable;
+    on
+        locations.obs_station = observations.station
+        and forecasts.valid_at = observations.observed_hour
+        and forecasts.variable = observations.variable;

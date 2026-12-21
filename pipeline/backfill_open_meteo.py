@@ -77,7 +77,7 @@ def backfill(client: httpx.Client, first: dt.date, today: dt.date, pause: float 
                     data = fetch_json(client, url, **retry)
                     if "hourly" not in data:
                         raise ValueError("response has no hourly data")
-                    save_raw(path, url, data, dt.datetime.now(dt.timezone.utc))
+                    save_raw(path, url, data, dt.datetime.now(dt.UTC))
                     print(f"saved  {path}")
                 except Exception as error:
                     failures.append(f"{location}/{model}/{month:%Y-%m}: {error}")
@@ -90,7 +90,7 @@ def main(argv: list[str]) -> int:
     if len(argv) != 1:
         print("usage: python -m pipeline.backfill_open_meteo YYYY-MM", file=sys.stderr)
         return 2
-    today = dt.datetime.now(dt.timezone.utc).date()
+    today = dt.datetime.now(dt.UTC).date()
     with httpx.Client(timeout=300, follow_redirects=True) as client:
         failures = backfill(client, month_start(argv[0]), today)
     return 1 if failures else 0

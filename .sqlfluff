@@ -1,0 +1,14 @@
+[sqlfluff]
+# RF04: "value", "variable", "level" and "source" are the clearest names in
+# this domain, even though they are also SQL keywords.
+# CP02: identifier case must match the source JSON (e.g. NWS "validTime").
+exclude_rules = RF04, CP02
+dialect = duckdb
+templater = raw
+max_line_length = 120
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
