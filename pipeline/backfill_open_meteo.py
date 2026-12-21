@@ -24,7 +24,8 @@ from pathlib import Path
 
 import httpx
 
-from pipeline.collect_forecasts import LOCATIONS, OPEN_METEO_MODELS, SURFACE_VARIABLES, fetch_json, save_raw
+from pipeline.collect_forecasts import OPEN_METEO_MODELS, SURFACE_VARIABLES
+from pipeline.shared import LOCATIONS, fetch_json, save_raw
 
 RAW_DIR = Path("data/raw")
 

@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from pipeline import collect_forecasts as cf
+from pipeline import shared
 
 NOW = dt.datetime(2026, 12, 21, 12, 0, tzinfo=dt.UTC)
 NWS_GRID_URL = "https://api.weather.gov/gridpoints/XXX/1,1"
@@ -102,7 +103,7 @@ def test_client_error_is_not_retried():
         return httpx.Response(400)
 
     with pytest.raises(httpx.HTTPStatusError):
-        cf.fetch_json(client_with(bad_request), "https://api.open-meteo.com/x", first_wait=0)
+        shared.fetch_json(client_with(bad_request), "https://api.open-meteo.com/x", first_wait=0)
     assert calls["count"] == 1
 
 

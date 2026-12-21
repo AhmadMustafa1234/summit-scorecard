@@ -12,31 +12,16 @@ script exits with code 1 so the scheduled run is marked failed.
 Run:  NWS_CONTACT=you@example.com uv run python -m pipeline.collect_forecasts
 """
 
-import csv
 import datetime as dt
-import gzip
-import json
 import os
 import sys
-import time
 from pathlib import Path
 
 import httpx
 
+from pipeline.shared import LOCATIONS, fetch_json, save_raw
+
 RAW_DIR = Path("data/raw")
-LOCATIONS_CSV = Path("data/reference/locations.csv")
-
-
-def load_locations(path: Path = LOCATIONS_CSV) -> dict[str, dict]:
-    """Locations keyed by name, from the one reference file both Python and SQL use."""
-    with path.open() as file:
-        return {
-            row["location"]: {"lat": float(row["lat"]), "lon": float(row["lon"]), "obs_station": row["obs_station"]}
-            for row in csv.DictReader(file)
-        }
-
-
-LOCATIONS = load_locations()
 
 OPEN_METEO_MODELS = ["gfs_seamless", "ecmwf_ifs025", "gem_seamless"]
 PRESSURE_LEVELS_HPA = [850, 800, 700, 600]
@@ -69,33 +54,6 @@ def open_meteo_url(lat: float, lon: float) -> str:
     )
 
 
-def get_with_retries(client: httpx.Client, url: str, attempts: int = 4, first_wait: float = 2.0) -> httpx.Response:
-    """GET a URL. Retries network errors, 429 and 5xx with waits of
-    first_wait, 2x, 4x... Any other error status fails at once."""
-    for attempt in range(attempts):
-        last_try = attempt == attempts - 1
-        try:
-            response = client.get(url)
-        except httpx.TransportError:
-            if last_try:
-                raise
-        else:
-            retryable = response.status_code == 429 or response.status_code >= 500
-            if not retryable or last_try:
-                response.raise_for_status()
-                return response
-        time.sleep(first_wait * 2**attempt)
-    raise AssertionError("unreachable")
-
-
-def fetch_json(client: httpx.Client, url: str, **retry) -> dict:
-    return get_with_retries(client, url, **retry).json()
-
-
-def fetch_text(client: httpx.Client, url: str, **retry) -> str:
-    return get_with_retries(client, url, **retry).text
-
-
 def fetch_nws(client: httpx.Client, lat: float, lon: float, **retry) -> tuple[str, dict]:
     """NWS needs two calls: /points maps lat/lon to a grid cell, then we
     fetch that cell's raw gridpoint forecast."""
@@ -116,15 +74,6 @@ def fetch_open_meteo(client: httpx.Client, lat: float, lon: float, **retry) -> t
 
 
 SOURCES = {"nws": fetch_nws, "open_meteo": fetch_open_meteo}
-
-
-def save_raw(path: Path, url: str, data: dict, fetched_at: dt.datetime) -> None:
-    """Write via a temp file and rename, so a crash never leaves half a file."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    record = {"fetched_at_utc": fetched_at.isoformat(), "url": url, "response": data}
-    temp = path.with_name(path.name + ".tmp")
-    temp.write_bytes(gzip.compress(json.dumps(record).encode()))
-    temp.rename(path)
 
 
 def collect(client: httpx.Client, now: dt.datetime, **retry) -> list[str]:

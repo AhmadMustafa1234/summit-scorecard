@@ -20,7 +20,7 @@ from pathlib import Path
 
 import httpx
 
-from pipeline.collect_forecasts import LOCATIONS, fetch_text
+from pipeline.shared import LOCATIONS, fetch_text
 
 RAW_DIR = Path("data/raw/iem_asos")
 
