@@ -1,53 +1,61 @@
 # Status
 
-_Last updated: 2026-12-21 (session 1, continued)_
+_Last updated: 2026-12-21, early morning UTC (overnight session)_
 
 ## Current phase
 
-Phase 0: feasibility spike and setup. Data gate deadline: **2027-01-31**.
+Phase 0 (feasibility) is mostly done. Phase 1 (collectors) is running, and the first Phase 2 pieces (warehouse, scorecard) exist. Data gate deadline: **2027-01-31**.
+
+## Read this first (Ahmad, morning of 2026-12-21)
+
+What happened overnight, in order. Every item is committed and pushed.
+1. **Observations:** KMWN hourly reports from the Iowa Environmental Mesonet, backfilled from 2024-01-01 and collected daily (`pipeline/collect_observations.py`).
+2. **Open-Meteo backfill:** past forecasts at leads 1-7 days for Mount Washington, 3 models, since 2024-01 (`pipeline/backfill_open_meteo.py previous_runs`).
+3. **Warehouse:** DuckDB, with SQL staging → marts → `mart_scorecard`, plus 6 SQL data tests (`make build`, about 5 s). **You asked me to write the SQL**, so the brief's ownership rule changed (logged in DECISIONS.md). To make it yours, work through `docs/SQL_WALKTHROUGH.md`.
+4. **Quality tooling:** ruff, sqlfluff and pre-commit. CI (`checks.yml`) runs lint and tests on every push.
+5. **Anthropic `frontend-design` skill**, installed at project level after reading both files. No plugins installed (reasons in DECISIONS.md).
+6. **Cascades data-gate research:** Camp Muir is the only high station, and Baker has none (`docs/DATA_SOURCES.md`).
+7. **Email drafts** for you to send: `docs/drafts/nwac_api_request.md` and `docs/drafts/mwobs_data_request.md`.
+8. **Second backfill:** Open-Meteo's "historical forecast" record with 850/800/700 hPa levels, to test which level represents the summit.
+9. **Collect workflow hardened:** it rebases and retries the push, and uploads each run's new files as a 30-day artifact.
 
 ## Done (verified)
 
-- Repo created with the docs skeleton, `make probe` and `scripts/phase0_probe.sh`.
-- Called Open-Meteo Previous Runs, the NWS gridpoint API, NWS station metadata and the IEM ASOS archive for Mount Washington. Raw responses are in `data/raw/phase0/`. Findings are in `docs/DATA_SOURCES.md`.
-- Confirmed that KMWN hourly observations can be downloaded from IEM, at least for recent days.
-- `uv` and `gh` installed with Homebrew. Bare uv project pinned to Python 3.12 (`uv run python --version` → 3.12.16).
-- NWS User-Agent now reads its contact from the `NWS_CONTACT` env var. The script refuses to run without it.
-- Private GitHub repo created: github.com/AhmadMustafa1234/summit-scorecard (branch `master`).
-- Daily collector `pipeline/collect_forecasts.py`, for NWS and Open-Meteo at Washington, Baker and Rainier. 9 tests pass. A live run on 2026-12-21 saved all 6 files (76 KB) to a scratch folder, not the repo.
-- Workflows: `collect.yml` (daily at 12:15 UTC, plus a manual trigger) and `tests.yml` (on push). `NWS_CONTACT` secret set.
-- First collection on GitHub: manual run on 2026-12-21 around 03:25 UTC saved all 6 files and committed them. Day 1 of 7 for the Phase 1 bar. The fetch is off-schedule (03:25, not 12:15 UTC), which the files record.
+- Repo, docs, `make` commands, private GitHub repo.
+- Daily collection on GitHub Actions at 12:15 UTC: NWS and Open-Meteo forecasts for Washington, Baker and Rainier, plus KMWN observations. Manual runs on 2026-12-21 succeeded. **Phase 1 bar: 7 straight unattended days. Day 1 is 2026-12-21. The first scheduled run is 2026-12-22 12:15 UTC.**
+- KMWN observations 2024-01-01 to 2026-12-19: 1,084 daily files. 2026-12-20 has no reports in IEM (a real gap). The daily job keeps re-asking for it for 7 days.
+- 8 observation gaps longer than 6 h since 2024, listed in `data/reference/known_gaps.csv` as reviewed but with the cause not checked.
+- Warehouse traced by hand for one pair (2024-06-15 12:00 UTC, GFS lead 3): the raw IEM row and raw Open-Meteo value match the mart exactly.
+- 33 Python tests (collectors, backfill, and SQL logic on small fixtures, including a time zone trap) and 6 SQL data tests, all passing locally and in CI.
 
-## Early evidence (8 hours of data, not a finding yet)
+## Early evidence (Mount Washington, GFS, backfill, about 890 days; not a finding yet)
 
-On 2026-12-17..18, at six-hour steps (8 hours):
-- Observed KMWN wind was 19 to 74 kt.
-- Open-Meteo 10 m wind (GFS, ECMWF) was 0.2 to 19 kt.
-- GFS 800 hPa wind was 9.5 to 51 kt, much closer to observed.
-- GFS 800 hPa temperature was 1.3 to 9.5 °C warmer than observed.
-
-If this pattern holds over a real sample, the 10 m surface variables are the wrong comparison for summit wind and pressure-level variables matter. That raises the stakes of the next item.
-
-## Gate risk found this session
-
-Open-Meteo Previous Runs **rejects pressure-level variables with lead offsets** (HTTP 400). Free-air forecasts at fixed lead times can't be backfilled from this API. They only exist if we collect them daily from now on.
+- 10 m wind is about **48 km/h too low** on average at every lead. Gusts are about 70 km/h too low.
+- Temperature is about 2 °C too cold. MAE goes from about 1.9 °C (day 1) to 4.5 °C (day 7).
+- MAE jumps between day 1 and day 2. A possible cause is a high-resolution model blended in at short leads. **Unverified.**
+- Next question: does 800 or 700 hPa wind match the summit better than 10 m? The historical backfill (item 8) answers it once loaded.
 
 ## In progress
 
-Nothing half-done.
+- Backfills running on Ahmad's laptop overnight (not GitHub). If either was cut short, `make backfill` resumes it and skips finished months. Then run `make build`.
 
 ## Next 3 tasks
 
-1. Confirm the first *scheduled* run (2026-12-22 12:15 UTC) succeeds, then watch for 7 straight unattended days with no duplicates (the Phase 1 done bar).
-2. Observation ingestion: daily KMWN pull from IEM, in the same raw-file style.
-3. Check IEM KMWN history depth, Open-Meteo's exact backfill start date and its terms and rate limits, and which pressure levels each model provides.
+1. Finish both backfills, commit the raw files, and run `make build`. Compare 10 m, 850, 800 and 700 hPa wind error at Mount Washington (historical dataset, lead 0).
+2. Watch the first scheduled runs (2026-12-22 onward) for 7 clean days.
+3. Ahmad: send the NWAC email and download one Camp Muir season CSV by hand from the NWAC portal, so we can design Cascades observation ingestion.
 
-Also in Phase 0, still to do: draft the NWAC and Mount Washington Observatory emails, start Cascades station research for the data gate, install the quality tooling (ruff, sqlfluff, pytest, pre-commit), the job-posting stack check (Ahmad), and a public deploy by week 3.
+Also still open for Phase 0: the job-posting stack check (Ahmad), deciding whether to move to dbt after that check, and the public deploy target (see questions).
 
 ## Open questions for Ahmad
 
-- Exercise still open: the primary key for a staging table built from the NWS gridpoint `temperature.values`.
+- **Synoptic Data Open Access** gives free API access with a .edu email, which may include Camp Muir. Do you want to sign up with your Drexel address? It needs you to accept their terms.
+- **Public deploy by week 3:** GitHub Pages needs a public repo on the free plan. Options: make the repo public, or host a static site elsewhere for free (Cloudflare Pages, Netlify). Your call. Nothing is published yet.
+- **Exercise still open:** the primary key for NWS gridpoint `temperature.values`. Now answered by `stg_forecasts_nws`, so check whether your answer matches the model's key.
+- Please change your GitHub password if you haven't. It was typed in chat.
 
 ## 5 hrs/week mode (from 2027-03-26 if needed)
 
-To define once collectors exist: keep collectors healthy, fix failures, one small improvement a week.
+- Check the Actions tab once a week. Fix any failed collect run the same week (GitHub emails on failure).
+- Run `make build` weekly. If a data test fails, either fix the cause or list the gap in `known_gaps.csv` with a reason.
+- One small improvement a week, chosen from "Next 3 tasks".
