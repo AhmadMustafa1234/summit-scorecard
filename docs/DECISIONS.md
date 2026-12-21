@@ -95,3 +95,9 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 
 - Alternatives: wait for months of daily pressure-level pulls; skip the level question until Phase 2.
 - Reason: early numbers show 10 m model wind about 48 km/h below Mount Washington's observed wind at every lead. The open question is whether free-air levels (800 or 700 hPa) represent the summit better. The historical record answers that now from about 3 years of data, at about lead 0, so it says which level to trust, not how good forecasts are days ahead. It's kept in its own `dataset` so it never mixes with lead-time scores. About 105 requests.
+
+## 2026-12-21: Don't run the Synoptic collector daily until access and publishing rights are settled
+
+- Alternatives: run it daily on Ahmad's Mac; push to a second private GitHub repo; commit to this repo.
+- Reason: Synoptic's terms forbid redistributing its data, and this repo may go public, so raw files can't go in git (they're git-ignored). Camp Muir only matters if Synoptic grants Open Access or NWAC answers, and either would include history covering these days anyway. If both say no, publishing Camp Muir results is probably not allowed. The trial ends around 2027-01-04, and Camp Muir's wind sensor reads zero right now. So a daily pull until then adds almost nothing. Ahmad asked "why collect data we then can't use?", and that holds.
+- Kept: `pipeline/collect_synoptic.py` with tests, ready to schedule once access is settled, and 2026-12-15..20 for 4 stations on Ahmad's Mac (internal use, for designing the staging model).

@@ -63,13 +63,13 @@ Nothing half-done. Both backfills finished, and `make build` passes all data tes
 
 1. Matched-hours comparison: score models and levels only on hours they all cover, with day-level bootstrap intervals, so differences in the tables above can be trusted or dismissed (Phase 2).
 2. Watch the first scheduled runs (2026-12-22 onward) for 7 clean days.
-3. Ahmad: send the NWAC email and download one Camp Muir season CSV by hand from the NWAC portal, so we can design Cascades observation ingestion.
+3. Cascades data gate (due 2027-01-31): wait for replies from NWAC, Synoptic (Open Access) and MWOBS, all emailed 2026-12-21. Meanwhile Ahmad downloads one Camp Muir season CSV by hand from the NWAC portal so we can see its columns. If no reply by about 2027-01-10, follow up.
 
 Also still open for Phase 0: the job-posting stack check (Ahmad), deciding whether to move to dbt after that check, and the public deploy target (see questions).
 
 ## Open questions for Ahmad
 
-- **Synoptic:** trial account set up 2026-12-21, and live Camp Muir data verified (see DATA_SOURCES). The trial only covers the last 7 days. Ahmad to email support@synopticdata.com asking to move to Open Access. Camp Muir wind reads 0.0 for all of 2026-12-14..20, probably an iced sensor.
+- **Synoptic:** trial verified 2026-12-21, and the collector is built but not scheduled (DECISIONS: raw data can't be redistributed, so it's kept out of git). Open Access requested. When they reply, also ask for written OK to publish summary error statistics. Camp Muir wind reads 0.0 for all of 2026-12-14..20, probably an iced sensor.
 - **Public deploy by week 3:** GitHub Pages needs a public repo on the free plan. Options: make the repo public, or host a static site elsewhere for free (Cloudflare Pages, Netlify). Your call. Nothing is published yet.
 - **Exercise still open:** the primary key for NWS gridpoint `temperature.values`. Now answered by `stg_forecasts_nws`, so check whether your answer matches the model's key.
 - Please change your GitHub password if you haven't. It was typed in chat.
