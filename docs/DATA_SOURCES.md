@@ -112,7 +112,10 @@ Ways to get the data:
    - **The trial only serves the last ~7 days.** Requests for 2024-01, 2025-12, 2026-06 and 2026-12-08 were refused ("does not have access to the requested history"). Backfill needs Open Access or NWAC.
    - **Camp Muir wind is 0.0 for every hour from 2026-12-14 to 2026-12-20** while temperature varies and Sunrise and Pan Dome report real wind. That looks like an iced or failed anemometer, not calm air. Cause **unknown**. Zero winds will need a data test and a known-gaps entry like Mount Washington's.
    - PVC54 Paradise returns no wind at all; PVW54 is the wind station there.
-   - Status: **trial working**. Next: ask Synoptic to move the account to Open Access (support@synopticdata.com), which is what would allow history.
+   - Collector: `pipeline/collect_synoptic.py` (`make synoptic`). A first run on 2026-12-21 saved 2026-12-15..20 for all 4 stations, and a rerun fetched nothing.
+   - **Terms** (synopticdata.com/tcs, read 2026-12-21): data from public sources is limited to "internal purposes unless prior written consent is received from Synoptic" (§2.2(d)(i)). Data from private sources can't be redistributed without written approval (§2.3(c)(iii)), but "summary statistics, summary plots, summary maps" may be posted if the raw data can't be extracted from them (§2.3(c)(ii)). Suggested credit: "Data Aggregated by Synoptic". The trial lasts 14 days, so it ends around 2027-01-04. Which class NWAC's stations fall in is **unknown**.
+   - So **raw Synoptic files are git-ignored** and must never be in a repo that is or may become public. Publishing summary error statistics needs Synoptic's written OK, to be asked for in the Open Access conversation.
+   - Status: **trial working; Open Access requested 2026-12-21** (email sent by Ahmad).
 4. Not to use: an unofficial `nwac` Python package on GitHub that downloads portal data. NWAC asks people not to scrape the portal, so we won't.
 
 Gate status: (1) Cascades observations: **open**. Live Camp Muir data is verified through Synoptic, but there is no history yet and its winter wind sensor reads zero. (2) Free-air forecasts at 700 to 600 hPa: **live collection running since 2026-12-21. Backfill blocked**, since Open-Meteo Previous Runs has no pressure levels at lead offsets.

@@ -3,3 +3,7 @@ __pycache__/
 data/warehouse.duckdb
 data/warehouse.duckdb.wal
 new_raw/
+
+# Synoptic's terms forbid redistributing its data, and this repo may go public.
+# Where these files are kept instead is decided in docs/DECISIONS.md.
+data/raw/synoptic/
