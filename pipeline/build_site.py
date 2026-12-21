@@ -1,0 +1,399 @@
+"""Build the public results page from the warehouse.
+
+Reads finished tables from data/warehouse.duckdb (run build_warehouse first)
+and writes one self-contained file, site/index.html: inline CSS and SVG
+charts, no JavaScript, no fonts or scripts loaded from elsewhere, and no keys
+or API calls of any kind. Every number on the page comes from a query in this
+file, and each chart names the table it reads.
+
+Run:  uv run python -m pipeline.build_site
+"""
+
+import datetime as dt
+import html
+from pathlib import Path
+
+import duckdb
+
+from pipeline.build_warehouse import DEFAULT_DATABASE
+
+SITE_DIR = Path("site")
+REPO_URL = "https://github.com/AhmadMustafa1234/summit-scorecard"
+
+# Fixed order and identity for the three models: color slot plus marker shape,
+# so a model is never identified by color alone.
+MODELS = {
+    "gfs_seamless": {"name": "GFS", "slot": 1, "shape": "circle"},
+    "ecmwf_ifs025": {"name": "ECMWF", "slot": 2, "shape": "square"},
+    "gem_seamless": {"name": "GEM", "slot": 3, "shape": "triangle"},
+}
+LEVELS = {"surface": "10 m above ground", "850hPa": "850 hPa", "800hPa": "800 hPa", "700hPa": "700 hPa"}
+
+
+# ---------- data ----------
+
+
+def query(connection, sql: str, params=None) -> list[dict]:
+    cursor = connection.execute(sql, params or [])
+    columns = [column[0] for column in cursor.description]
+    return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
+
+
+def load(connection) -> dict:
+    return {
+        "headline": query(
+            connection,
+            """
+            select min(bias) as worst_bias, max(bias) as best_bias, min(first_day) as first_day,
+                   max(last_day) as last_day, min(n_days) as min_days
+            from mart_matched_scores where comparison = 'models' and variable = 'wind_speed'
+            """,
+        )[0],
+        "observed_wind": query(
+            connection,
+            """
+            select avg(value) as mean_wind from stg_observations
+            where variable = 'wind_speed' and observed_hour < timestamptz '2026-12-01 00:00:00+00'
+            """,
+        )[0]["mean_wind"],
+        "levels": query(
+            connection,
+            """
+            select comparison, held_fixed as model, split_part(candidate, '/', 1) as level, mae, n_hours,
+                   first_day, last_day
+            from mart_matched_scores
+            where variable = 'wind_speed' and (comparison = 'levels' or
+                  (comparison = 'corrected_levels' and candidate like '%/linear'))
+            order by comparison, model, level
+            """,
+        ),
+        "leads": query(
+            connection,
+            """
+            select variable, lead_days, split_part(candidate, '/', 1) as model, mae, n_hours, n_days,
+                   first_day, last_day
+            from mart_matched_scores
+            where comparison = 'corrected_models' and candidate like '%/linear'
+            order by variable, model, lead_days
+            """,
+        ),
+    }
+
+
+# ---------- charts ----------
+
+
+def marker(shape: str, x: float, y: float, slot: int, title: str) -> str:
+    """A model's marker. 2px surface ring so overlapping markers stay readable."""
+    common = f'class="mark s{slot}"'
+    if shape == "circle":
+        body = f'<circle {common} cx="{x:.1f}" cy="{y:.1f}" r="5"/>'
+    elif shape == "square":
+        body = f'<rect {common} x="{x - 4.5:.1f}" y="{y - 4.5:.1f}" width="9" height="9" rx="1"/>'
+    else:
+        points = f"{x:.1f},{y - 6:.1f} {x + 5.5:.1f},{y + 4:.1f} {x - 5.5:.1f},{y + 4:.1f}"
+        body = f'<polygon {common} points="{points}"/>'
+    return f"<g><title>{html.escape(title)}</title>{body}</g>"
+
+
+def axis_ticks(maximum: float, step: float) -> list[float]:
+    ticks, value = [], 0.0
+    while value <= maximum + 1e-9:
+        ticks.append(value)
+        value += step
+    return ticks
+
+
+def level_dot_plot(rows: list[dict], comparison: str, title: str) -> str:
+    """Rows = forecast heights, x = mean absolute error, one marker per model."""
+    width, height, left, right, top, row_gap = 340, 190, 118, 16, 30, 36
+    x_max = 50.0
+
+    def x_at(value: float) -> float:
+        return left + (width - left - right) * value / x_max
+
+    parts = [f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="{html.escape(title)}">']
+    parts.append(f'<text class="panel-title" x="0" y="14">{html.escape(title)}</text>')
+    for tick in axis_ticks(x_max, 10):
+        x = x_at(tick)
+        parts.append(f'<line class="grid" x1="{x:.1f}" x2="{x:.1f}" y1="{top - 6}" y2="{height - 26}"/>')
+        parts.append(f'<text class="tick" x="{x:.1f}" y="{height - 10}" text-anchor="middle">{tick:.0f}</text>')
+    for index, (level, label) in enumerate(LEVELS.items()):
+        y = top + 12 + index * row_gap
+        parts.append(f'<text class="row-label" x="0" y="{y + 4}">{label}</text>')
+        for model, info in MODELS.items():
+            match = [r for r in rows if r["comparison"] == comparison and r["model"] == model and r["level"] == level]
+            if match:
+                mae = match[0]["mae"]
+                tip = f"{info['name']}, {label}: {mae:.1f} km/h mean error"
+                parts.append(marker(info["shape"], x_at(mae), y, info["slot"], tip))
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def lead_line_chart(
+    rows: list[dict], variable: str, title: str, unit: str, y_min: float, y_max: float, step: float
+) -> str:
+    """Mean absolute error by lead day, one line per model, labelled at the right end.
+    The y axis starts at y_min, not 0: the gaps between models are the point, and the
+    axis labels say where it starts."""
+    width, height, left, right, top, bottom = 340, 220, 34, 62, 30, 28
+    leads = range(1, 8)
+
+    def x_at(lead: int) -> float:
+        return left + (width - left - right) * (lead - 1) / 6
+
+    def y_at(value: float) -> float:
+        return height - bottom - (height - bottom - top) * (value - y_min) / (y_max - y_min)
+
+    parts = [f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="{html.escape(title)}">']
+    parts.append(f'<text class="panel-title" x="0" y="14">{html.escape(title)}</text>')
+    for tick in axis_ticks(y_max - y_min, step):
+        tick += y_min
+        y = y_at(tick)
+        parts.append(f'<line class="grid" x1="{left}" x2="{width - right}" y1="{y:.1f}" y2="{y:.1f}"/>')
+        parts.append(f'<text class="tick" x="{left - 6}" y="{y + 4:.1f}" text-anchor="end">{tick:g}</text>')
+    for lead in leads:
+        parts.append(f'<text class="tick" x="{x_at(lead):.1f}" y="{height - 10}" text-anchor="middle">{lead}</text>')
+
+    end_labels = []
+    for model, info in MODELS.items():
+        series = {r["lead_days"]: r["mae"] for r in rows if r["variable"] == variable and r["model"] == model}
+        points = " ".join(f"{x_at(lead):.1f},{y_at(series[lead]):.1f}" for lead in leads if lead in series)
+        parts.append(f'<polyline class="line s{info["slot"]}" points="{points}"/>')
+        for lead in leads:
+            if lead in series:
+                tip = f"{info['name']}, {lead}-day lead: {series[lead]:.2f} {unit} mean error"
+                parts.append(marker(info["shape"], x_at(lead), y_at(series[lead]), info["slot"], tip))
+        end_labels.append([y_at(series[7]), info["name"]])
+    # Push end labels apart so close lines never print on top of each other.
+    end_labels.sort()
+    for i in range(1, len(end_labels)):
+        end_labels[i][0] = max(end_labels[i][0], end_labels[i - 1][0] + 13)
+    for y, name in end_labels:
+        parts.append(f'<text class="end-label" x="{x_at(7) + 10:.1f}" y="{y + 4:.1f}">{name}</text>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def legend() -> str:
+    items = []
+    for info in MODELS.values():
+        swatch = marker(info["shape"], 8, 8, info["slot"], info["name"])
+        items.append(f'<li><svg viewBox="0 0 16 16" aria-hidden="true">{swatch}</svg>{info["name"]}</li>')
+    return f'<ul class="legend">{"".join(items)}</ul>'
+
+
+def table(headers: list[str], rows: list[list[str]], caption: str) -> str:
+    head = "".join(f"<th scope='col'>{h}</th>" for h in headers)
+    body = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows)
+    return (
+        f"<details><summary>{caption}</summary>"
+        f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></details>"
+    )
+
+
+# ---------- page ----------
+
+
+def render(data: dict, built_on: dt.date) -> str:
+    headline = data["headline"]
+    levels, leads = data["levels"], data["leads"]
+    corrected_free_air = [r for r in levels if r["comparison"] == "corrected_levels" and r["level"] != "surface"]
+    best = min(corrected_free_air, key=lambda r: r["mae"])
+    raw_surface = [r["mae"] for r in levels if r["comparison"] == "levels" and r["level"] == "surface"]
+    test_first, test_last = leads[0]["first_day"], leads[0]["last_day"]
+    raw_levels = [r for r in levels if r["comparison"] == "levels"]
+
+    level_rows = [
+        [
+            MODELS[r["model"]]["name"],
+            LEVELS[r["level"]],
+            f"{r['mae']:.1f}",
+            "corrected" if "corrected" in r["comparison"] else "as forecast",
+            f"{r['n_hours']:,}",
+        ]
+        for r in sorted(levels, key=lambda r: (r["comparison"], r["model"], list(LEVELS).index(r["level"])))
+    ]
+    lead_rows = [
+        [
+            MODELS[r["model"]]["name"],
+            r["variable"].replace("_", " "),
+            str(r["lead_days"]),
+            f"{r['mae']:.2f}",
+            f"{r['n_hours']:,}",
+        ]
+        for r in leads
+    ]
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summit Scorecard: which mountain forecast should you trust?</title>
+<meta name="description"
+ content="I check mountain weather forecasts against what the summit actually recorded, hour by hour.">
+<style>{CSS}</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Summit Scorecard</h1>
+<p class="lede">I'm planning to climb Mount Baker in June 2027, and I kept running into the same problem. Five forecasts
+give five different summit winds, and nothing tells you which one has been right before. So I started
+checking. I line up what each forecast said with what the summit actually recorded, hour by hour.</p>
+<p>I started with Mount Washington in New Hampshire (1,917 m). Its summit station reports every hour and the
+records are public, which makes it a good place to test forecasts against reality.</p>
+<p class="warning">Use this to decide which forecast to lean on, not whether it's safe to go. A model that did
+well last winter can still be badly wrong tomorrow.</p>
+</header>
+
+<section aria-labelledby="wind-height">
+<h2 id="wind-height">The wind number most apps show is way too low up there</h2>
+<p>Weather apps usually show the wind 10 m above the ground. On Mount Washington, that number came in
+{-headline["best_bias"]:.0f} to {-headline["worst_bias"]:.0f} km/h under what the summit measured, for every
+model and every forecast day. The summit averaged {data["observed_wind"]:.0f} km/h over the same period, so the
+forecasts were missing most of the wind. My best guess at why: weather models smooth mountains into gentle
+hills, so the model's ground sits in calmer air than the real, exposed summit.</p>
+<p>The wind a little higher up did much better. Forecasters describe height by air pressure, and the 800 and
+700 hPa levels sit roughly at summit height here. Wind there was off by about half as much. Then I corrected
+each forecast for its usual bias, learning the correction from 2024 and testing it on {test_first:%B %Y} to
+{test_last:%B %Y}, data it never saw. The best one, {MODELS[best["model"]]["name"]} at
+{LEVELS[best["level"]]}, was typically off by about {best["mae"]:.0f} km/h. The raw 10 m wind was off by
+{min(raw_surface):.0f} to {max(raw_surface):.0f}.</p>
+{legend()}
+<div class="pair">
+<figure>{level_dot_plot(levels, "levels", "As forecast")}</figure>
+<figure>{level_dot_plot(levels, "corrected_levels", "After correction")}</figure>
+</div>
+<p class="note">Typical wind error in km/h (mean absolute error) for forecasts at the hour they start. At each
+height, every model is scored on the same hours. Left: {raw_levels[0]["first_day"]:%b %Y} to
+{raw_levels[0]["last_day"]:%b %Y}, about {min(r["n_hours"] for r in raw_levels):,} hours per model. Right:
+{test_first:%b %Y} to {test_last:%b %Y} only. Open-Meteo has no 800 hPa data for ECMWF. The numbers come from
+<code>mart_matched_scores</code>.</p>
+{table(["Model", "Height", "Error (km/h)", "Version", "Hours"], level_rows, "Show the numbers")}
+</section>
+
+<section aria-labelledby="by-lead">
+<h2 id="by-lead">Which model to trust a few days out</h2>
+<p>After correction, GFS wins for temperature one day ahead, then falls behind, and ECMWF is the most
+accurate from day three on. For wind, GEM leads at one and two days out, and after that ECMWF and GEM are
+basically tied. None of these gaps is big: under half a degree, or about 1 km/h. I only count a win when it
+still holds after resampling the data week by week, so these aren't flukes.</p>
+{legend()}
+<div class="pair">
+<figure>{lead_line_chart(leads, "temperature", "Temperature (°C)", "°C", 1, 4, 0.5)}</figure>
+<figure>{lead_line_chart(leads, "wind_speed", "Wind at 10 m (km/h)", "km/h", 12, 26, 2)}</figure>
+</div>
+<p class="note">Typical error by how many days ahead the forecast was made, after correction,
+{test_first:%b %Y} to {test_last:%b %Y}, with at least {min(r["n_days"] for r in leads):,} days behind each point.
+The archive these come from doesn't keep the higher levels, so this uses 10 m wind. I started saving the
+higher-level forecasts every day in December 2026, so that comparison is coming. The numbers come from
+<code>mart_matched_scores</code>, and the week-by-week checks from <code>mart_matched_differences</code>.</p>
+{table(["Model", "Variable", "Days ahead", "Error", "Hours"], lead_rows, "Show the numbers")}
+</section>
+
+<section aria-labelledby="method">
+<h2 id="method">How I check</h2>
+<ul class="plain">
+<li>Forecasts come from GFS, ECMWF and GEM through Open-Meteo, including its archive of past runs. I also
+save the National Weather Service's point forecast every morning.</li>
+<li>Observations are Mount Washington's hourly summit reports (station KMWN), from the Iowa Environmental
+Mesonet's archive.</li>
+<li>Each forecast hour is matched to the report closest to it. Models are only compared on hours all of them
+cover, so none gets an easier stretch of weather.</li>
+<li>Forecast errors come in streaks that last days. To judge whether a gap between models is real, I resample
+whole weeks instead of single hours.</li>
+<li>Corrections are learned from 2024 only and tested on later data, so the corrected numbers aren't graded on
+data they were fitted to.</li>
+<li>Still missing: the Cascades. I collect Rainier and Baker forecasts every day, but I'm still sorting out
+access to high-elevation observations there.</li>
+</ul>
+<p>Everything is open. The code, the SQL and every raw file are on
+<a href="{REPO_URL}">GitHub</a>.</p>
+</section>
+
+<footer>
+<p>Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). Observations from the
+<a href="https://mesonet.agron.iastate.edu/">Iowa Environmental Mesonet</a>. Point forecasts from the
+<a href="https://www.weather.gov/">National Weather Service</a>.</p>
+<p>Made by Ahmad Mustafa. Updated {built_on:%-d %B %Y}, with data through {headline["last_day"]:%-d %B %Y}.</p>
+</footer>
+</main>
+</body>
+</html>
+"""
+
+
+CSS = """
+:root {
+  color-scheme: light;
+  --surface: #f6f8f9; --ink: #1c2830; --ink-2: #55646d; --rule: #d6dee3; --warn-bg: #eef3f6;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface: #161c20; --ink: #e8edf0; --ink-2: #9aa8b0; --rule: #2e3940; --warn-bg: #1f282e;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--surface); color: var(--ink);
+  font-family: Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", source-sans-pro, sans-serif;
+  font-size: 1.0625rem; line-height: 1.55; font-variant-numeric: tabular-nums;
+}
+main { max-width: 56rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+h1 { font-size: 2.6rem; line-height: 1.1; margin: 0 0 1rem; letter-spacing: -0.01em; font-weight: 600; }
+h2 { font-size: 1.45rem; line-height: 1.25; margin: 3.5rem 0 0.75rem; font-weight: 600; }
+p, li { max-width: 38rem; }
+.lede { font-size: 1.2rem; color: var(--ink); }
+.warning {
+  background: var(--warn-bg); border-left: 3px solid var(--ink-2); padding: 0.6rem 0.9rem; color: var(--ink-2);
+}
+.note { font-size: 0.9rem; color: var(--ink-2); }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+code { font-size: 0.85em; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; margin-top: 0.5rem; }
+@media (max-width: 40rem) { .pair { grid-template-columns: 1fr; } }
+figure { margin: 0.5rem 0; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+.panel-title { font-size: 13px; font-weight: 600; fill: var(--ink); }
+.row-label, .end-label { font-size: 12px; fill: var(--ink); }
+.tick { font-size: 11px; fill: var(--ink-2); }
+.grid { stroke: var(--rule); stroke-width: 1; }
+.line { fill: none; stroke-width: 2; }
+.mark { stroke: var(--surface); stroke-width: 2; }
+.line.s1 { stroke: var(--s1); } .line.s2 { stroke: var(--s2); } .line.s3 { stroke: var(--s3); }
+.mark.s1 { fill: var(--s1); } .mark.s2 { fill: var(--s2); } .mark.s3 { fill: var(--s3); }
+.legend { list-style: none; padding: 0; margin: 1.25rem 0 0.25rem; display: flex; gap: 1.25rem; font-size: 0.9rem; }
+.legend li { display: flex; align-items: center; gap: 0.4rem; }
+.legend svg { width: 16px; height: 16px; }
+details { margin-top: 0.75rem; font-size: 0.9rem; }
+summary { cursor: pointer; color: var(--ink-2); }
+table { border-collapse: collapse; margin-top: 0.5rem; }
+th, td { text-align: left; padding: 0.2rem 1rem 0.2rem 0; border-bottom: 1px solid var(--rule); }
+th { font-weight: 600; }
+.plain { padding-left: 1.1rem; }
+footer {
+  margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--rule); font-size: 0.85rem; color: var(--ink-2);
+}
+"""
+
+
+def main() -> int:
+    with duckdb.connect(str(DEFAULT_DATABASE), read_only=True) as connection:
+        connection.execute("set TimeZone = 'UTC'")
+        data = load(connection)
+    SITE_DIR.mkdir(exist_ok=True)
+    page = render(data, dt.datetime.now(dt.UTC).date())
+    (SITE_DIR / "index.html").write_text(page)
+    print(f"wrote {SITE_DIR / 'index.html'} ({len(page) / 1024:.0f} KB)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

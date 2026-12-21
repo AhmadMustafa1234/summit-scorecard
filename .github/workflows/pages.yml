@@ -1,0 +1,53 @@
+# Rebuild the warehouse from the committed raw files, build the results page,
+# and publish it to GitHub Pages. If any data test fails, build_warehouse exits
+# non-zero and nothing is published, so a bad day of data never reaches the page.
+#
+# Runs after each daily collection (pushes made by the collect job's token
+# don't trigger workflows, so this follows the collect workflow instead), on
+# code changes, and on demand.
+name: pages
+
+on:
+  workflow_run:
+    workflows: [collect]
+    types: [completed]
+  push:
+    branches: [master]
+    paths: ["pipeline/**", "sql/**", "data/reference/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - run: uv sync --locked
+      - name: Build warehouse and run data tests
+        run: uv run python -m pipeline.build_warehouse
+      - name: Build page
+        run: uv run python -m pipeline.build_site
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d  # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1

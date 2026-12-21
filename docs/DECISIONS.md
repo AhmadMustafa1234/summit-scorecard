@@ -121,3 +121,12 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 - Corrected candidates go into `fct_matched_errors` as `<model or level>/<correction>`, so matched hours and bootstrap intervals come for free with no new comparison code.
 - Performance: that took `mart_matched_differences` from 72 to 912 pairs and the build to about 98 s. Rewritten to resample each candidate once and subtract per replicate (identical arithmetic, because candidates in a group share hours). The build is back to about 11 s, and all 72 earlier rows are byte-identical.
 - Limit: lead-time comparisons are surface-only (the previous-runs backfill has no pressure levels), so "corrected 850 hPa at lead 3" can't be scored until the daily pressure-level pulls have a training year (from about 2027-12).
+
+## 2026-12-21: Make the repo public; publish a static results page on GitHub Pages
+
+- Public, because the code, tests and decision log are the portfolio. Before going public: the original brief (which named an employer and held personal details) and the sent email drafts were removed from all history, and commit emails were changed from the Mac's hostname address to the GitHub noreply address. The cleaned history was pushed to a fresh public repo, so old commits aren't reachable there. The old repo is kept private and archived as `summit-scorecard-archive`. Backups are outside git in `~/summit-scorecard-private/`.
+- Repo settings: default workflow token read-only, secret scanning with push protection on, workflow runs for outside contributors' pull requests need approval.
+- Page: one static HTML file from `pipeline/build_site.py`. Inline CSS and SVG, no JavaScript, nothing loaded from other sites, so there are no API keys or calls for anyone to take. A test enforces this. System fonts only, so readers aren't sent to a font host.
+- Deploy: `pages.yml` rebuilds the warehouse from raw files and publishes only if every data test passes. It runs after each collect run (pushes made with the workflow token don't trigger other workflows) and on code changes.
+- Actions added: GitHub's own `configure-pages` v6.0.0 (45bfe01), `upload-pages-artifact` v5.0.1 (184611a) and `deploy-pages` v5.0.1 (368f825), first-party and pinned by commit.
+- Copy is first person in Ahmad's voice, as a draft for him to rewrite.

@@ -1,0 +1,55 @@
+"""Tests for the results page: it must stay a static page with nothing loaded
+from elsewhere, and it must carry the attribution the data licenses require."""
+
+import datetime as dt
+import re
+
+from pipeline.build_site import render
+
+FIRST, LAST = dt.date(2025, 1, 1), dt.date(2026, 11, 30)
+
+
+def fake_data():
+    levels = []
+    for comparison in ("levels", "corrected_levels"):
+        for model in ("gfs_seamless", "ecmwf_ifs025", "gem_seamless"):
+            for level, mae in (("surface", 40.0), ("850hPa", 20.0), ("800hPa", 15.0), ("700hPa", 16.0)):
+                levels.append(
+                    {"comparison": comparison, "model": model, "level": level, "mae": mae,
+                     "n_hours": 1000, "first_day": FIRST, "last_day": LAST}
+                )  # fmt: skip
+    leads = [
+        {"variable": variable, "lead_days": lead, "model": model, "mae": 2.0 + lead / 10,
+         "n_hours": 500, "n_days": 400, "first_day": FIRST, "last_day": LAST}
+        for variable in ("temperature", "wind_speed")
+        for model in ("gfs_seamless", "ecmwf_ifs025", "gem_seamless")
+        for lead in range(1, 8)
+    ]  # fmt: skip
+    headline = {"worst_bias": -51.2, "best_bias": -35.6, "first_day": FIRST, "last_day": LAST, "min_days": 1000}
+    return {"headline": headline, "observed_wind": 56.5, "levels": levels, "leads": leads}
+
+
+PAGE = render(fake_data(), dt.date(2026, 12, 21))
+
+
+def test_page_runs_no_scripts_and_loads_nothing_from_elsewhere():
+    # No script means no API calls and no keys; no src/href to other sites
+    # except plain links means nothing is fetched when the page opens.
+    assert "<script" not in PAGE.lower()
+    assert not re.search(r"""\s(src|srcset)=""", PAGE)
+    assert "@import" not in PAGE and "url(" not in PAGE
+
+
+def test_page_carries_required_attribution():
+    assert 'Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a>' in PAGE
+    assert "Iowa Environmental Mesonet" in PAGE
+
+
+def test_page_shows_the_safety_warning():
+    assert "not whether it's safe to go" in PAGE
+
+
+def test_numbers_reach_the_page():
+    assert "36 to 51 km/h" in PAGE
+    # A missing value would print as None in a table cell or tooltip.
+    assert "<td>None" not in PAGE and ": None" not in PAGE and "nan" not in PAGE.lower()

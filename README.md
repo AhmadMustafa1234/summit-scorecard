@@ -4,7 +4,9 @@ An ongoing, honest scorecard of how mountain weather forecasts perform against r
 
 **Decision support only, not a safety guarantee.**
 
-Status: Phase 0 (feasibility), with Phase 1 collection already running. See `docs/STATUS.md`.
+Results page: https://ahmadmustafa1234.github.io/summit-scorecard/ (rebuilt after every daily collection).
+
+Status: collection running daily, verification results for Mount Washington published, Cascades observations pending. See `docs/STATUS.md`.
 
 ## How it works
 
@@ -35,6 +37,7 @@ make collect                  # today's NWS and Open-Meteo forecasts for every l
 make observations             # finished days of summit observations from the last 7 days
 make backfill                 # past Open-Meteo forecasts (leads 1-7 days), finished months since 2024-01
 make build                    # rebuild data/warehouse.duckdb and run the SQL data tests
+make site                     # build the results page into site/index.html (after make build)
 make test                     # Python tests, including SQL logic on small fixtures
 uv run pre-commit install     # lint Python (ruff) and SQL (sqlfluff) before each commit
 ```
@@ -59,7 +62,7 @@ Details and evidence: `docs/DATA_SOURCES.md`. Any page that shows the data must 
 - Python packages (pinned in `uv.lock`): `httpx` (HTTP client; retries are our own code), `duckdb` (the warehouse), `pytest` (dev).
 - Dev tools (pinned in `uv.lock`): `ruff` (Python lint and format), `sqlfluff` (SQL lint, DuckDB dialect), `pre-commit` (runs both before each commit; set up with `uv run pre-commit install`).
 - Claude Code skill: Anthropic's `frontend-design` in `.claude/skills/`, Apache 2.0, pinned to commit c82f95b.
-- GitHub Actions, pinned by commit: `actions/checkout` v7.0.1 and `astral-sh/setup-uv` v10.4.2.
+- GitHub Actions, pinned by commit: `actions/checkout` v7.0.1, `astral-sh/setup-uv` v10.4.2, `actions/upload-artifact` v7.0.2, and GitHub's Pages actions `actions/configure-pages` v6.0.0, `actions/upload-pages-artifact` v5.0.1, `actions/deploy-pages` v5.0.1.
 
 ## Docs
 
