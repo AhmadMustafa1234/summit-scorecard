@@ -98,7 +98,7 @@ Nothing half-done. Both backfills finished, and `make build` passes all data tes
 ## Next 3 tasks
 
 1. Ahmad: read the results page and rewrite its text in your own words (`pipeline/build_site.py`, the `render` function). It's a first-person draft.
-2. Watch the first scheduled runs (2026-12-22 onward) for 7 clean days.
+2. Watch the first scheduled runs (2026-12-22 onward) for 7 clean days. Note: on 2026-12-21 ~19:20 UTC the Iowa Environmental Mesonet was unreachable (also from Ahmad's Mac), so the manual collect run failed on observations. The collector re-requests the last 7 days, so this should heal by itself. Check that 2026-12-20/21 KMWN files appear.
 3. Cascades data gate (due 2027-01-31): wait for replies from NWAC, Synoptic (Open Access) and MWOBS, all emailed 2026-12-21. Meanwhile Ahmad downloads one Camp Muir season CSV by hand from the NWAC portal so we can see its columns. If no reply by about 2027-01-10, follow up.
 
 Smaller follow-ups: check Open-Meteo's docs on what `gfs_seamless` blends at short leads (explains the lead-1 jump); try a seasonal correction if the linear residuals show a seasonal pattern.
