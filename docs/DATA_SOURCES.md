@@ -67,6 +67,14 @@ Evidence for each claim is a file in `data/raw/phase0/`, produced by `make probe
 - The response has no model run time. The collector records `fetched_at_utc` instead, so the issue time is approximate.
 - Status: **verified**.
 
+## Open-Meteo Historical Forecast API (option, not used yet)
+
+- Endpoint: `https://historical-forecast-api.open-meteo.com/v1/forecast`. Same terms as the other Open-Meteo APIs.
+- What it is: a continuous past record built from the first hours of each model run, so roughly lead 0. **It has no lead-time offsets**, so it can't score forecasts by lead.
+- Checked 2026-12-21 for Mount Washington, 2024-03-01..02: `gfs_seamless` returned 48/48 hours for `wind_speed_800hPa`, `temperature_800hPa`, `wind_speed_700hPa` and `wind_speed_10m`. `ecmwf_ifs025` returned 700 hPa and 10 m, but nothing at 800 hPa. Requests for 2022 and 2023 hung for over 5 minutes, so their depth is **unknown**.
+- Why it matters: it can answer "which level best represents the summit (10 m, 800 hPa or 700 hPa)?" from about 3 years of data now, instead of waiting months for our daily pressure-level pulls.
+- Status: **verified** for 2024. Not collected.
+
 ## NWS grid cells for all three summits
 
 | Location | Office, grid cell | Grid cell elevation | Summit / station elevation | Gap |
