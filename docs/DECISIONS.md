@@ -76,3 +76,17 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 ## 2026-12-21: Keep backfill and daily pulls apart in the scorecard (`dataset` column)
 
 - Reason: the backfill's lead is "N x 24 h before valid time, from Open-Meteo's run time". Ours is "hours since we fetched". Mixing them would blur both.
+
+## 2026-12-21: Install Anthropic's frontend-design skill at project level
+
+- What: `.claude/skills/frontend-design/` (SKILL.md + LICENSE.txt), copied unchanged.
+- Source: github.com/anthropics/skills, `skills/frontend-design`, commit c82f95bc9d46711013adb11f692bcd915f559ce0. License: Apache 2.0.
+- Review: two files, plain markdown guidance only. No scripts, hooks, network calls or requests for keys.
+- Why: the dashboard (Phase 3) must not look generic. The skill's rules match the brief: plain copy, no decorative chrome, accessibility as a floor.
+- Not installed: plugins from the Anthropic marketplaces. Claude Code already has `/code-review` and `/security-review` built in, and plugins install at user level, not in the repo. Revisit if a gap shows up.
+
+## 2026-12-21: Quality tools as pinned dev dependencies, run by local pre-commit hooks
+
+- What: ruff 0.17.8, sqlfluff 4.6.1 (DuckDB dialect), pre-commit 4.7.0, pytest 9.2.0. Versions are pinned in uv.lock. All MIT-licensed and widely used.
+- How: `.pre-commit-config.yaml` uses `repo: local` hooks that call `uv run`, so pre-commit downloads no hook code. CI (`checks.yml`) runs the same checks.
+- Config choices: ruff rules F, E, W, I, B, UP at 120 characters. sqlfluff excludes RF04 (domain words like `value` and `level` are clearer than workarounds) and CP02 (identifier case must match source JSON such as NWS `validTime`, which an auto-fix had lowercased).

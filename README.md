@@ -37,7 +37,9 @@ Details and evidence: `docs/DATA_SOURCES.md`.
 
 - `uv` 0.14.0 (Homebrew): Python version and dependency management. Project pinned to Python 3.12.
 - `gh` 2.108.0 (Homebrew): GitHub CLI, used to create the repo and later to manage Actions.
-- Python packages (pinned in `uv.lock`): `httpx` (HTTP client with retries handled in our code) and `pytest` (dev only).
+- Python packages (pinned in `uv.lock`): `httpx` (HTTP client; retries are our own code), `duckdb` (the warehouse), `pytest` (dev).
+- Dev tools (pinned in `uv.lock`): `ruff` (Python lint and format), `sqlfluff` (SQL lint, DuckDB dialect), `pre-commit` (runs both before each commit; set up with `uv run pre-commit install`).
+- Claude Code skill: Anthropic's `frontend-design` in `.claude/skills/`, Apache 2.0, pinned to commit c82f95b.
 - GitHub Actions, pinned by commit: `actions/checkout` v7.0.1 and `astral-sh/setup-uv` v10.4.2.
 
 ## Docs
