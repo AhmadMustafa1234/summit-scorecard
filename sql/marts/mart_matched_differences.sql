@@ -51,27 +51,23 @@ numbered_weeks as (
     from weeks
 ),
 
-weekly_pair_sums as (
+-- Every candidate in a group covers the same hours, so a week's hour count
+-- is shared. That lets each candidate's resampled MAE be computed once and
+-- pairs be subtracted afterwards, instead of resampling every pair: the cost
+-- grows with candidates, not with candidates squared.
+weekly_sums as (
     select
-        a.group_key,
-        a.candidate as candidate_a,
-        b.candidate as candidate_b,
+        errors.group_key,
+        errors.candidate,
         numbered_weeks.week_number,
-        sum(a.abs_error - b.abs_error) as difference_sum,
-        sum(a.abs_error) as abs_error_sum_a,
-        sum(b.abs_error) as abs_error_sum_b,
+        sum(errors.abs_error) as abs_error_sum,
         count(*) as n_hours
-    from errors as a
-    inner join errors as b
-        on
-            a.group_key = b.group_key
-            and a.valid_at = b.valid_at
-            and a.candidate < b.candidate
+    from errors
     inner join numbered_weeks
         on
-            a.group_key = numbered_weeks.group_key
-            and a.valid_at = numbered_weeks.valid_at
-    group by a.group_key, a.candidate, b.candidate, numbered_weeks.week_number
+            errors.group_key = numbered_weeks.group_key
+            and errors.valid_at = numbered_weeks.valid_at
+    group by errors.group_key, errors.candidate, numbered_weeks.week_number
 ),
 
 week_counts as (
@@ -95,44 +91,61 @@ draw_weights as (
     group by all
 ),
 
-replicate_differences as (
+replicate_maes as (
     select
         sums.group_key,
-        sums.candidate_a,
-        sums.candidate_b,
+        sums.candidate,
         weights.replicate,
-        sum(weights.times_drawn * sums.difference_sum)
-        / sum(weights.times_drawn * sums.n_hours) as mae_difference
-    from weekly_pair_sums as sums
+        sum(weights.times_drawn * sums.abs_error_sum) / sum(weights.times_drawn * sums.n_hours) as mae
+    from weekly_sums as sums
     inner join draw_weights as weights
         on
             sums.group_key = weights.group_key
             and sums.week_number = weights.week_number
-    group by sums.group_key, sums.candidate_a, sums.candidate_b, weights.replicate
+    group by sums.group_key, sums.candidate, weights.replicate
 ),
 
 intervals as (
     select
+        a.group_key,
+        a.candidate as candidate_a,
+        b.candidate as candidate_b,
+        quantile_cont(a.mae - b.mae, 0.025) as ci_low,
+        quantile_cont(a.mae - b.mae, 0.975) as ci_high
+    from replicate_maes as a
+    inner join replicate_maes as b
+        on
+            a.group_key = b.group_key
+            and a.replicate = b.replicate
+            and a.candidate < b.candidate
+    group by a.group_key, a.candidate, b.candidate
+),
+
+candidate_totals as (
+    select
         group_key,
-        candidate_a,
-        candidate_b,
-        quantile_cont(mae_difference, 0.025) as ci_low,
-        quantile_cont(mae_difference, 0.975) as ci_high
-    from replicate_differences
-    group by group_key, candidate_a, candidate_b
+        candidate,
+        sum(n_hours) as n_hours,
+        count(*) as n_weeks,
+        sum(abs_error_sum) / sum(n_hours) as mae
+    from weekly_sums
+    group by group_key, candidate
 ),
 
 point_estimates as (
     select
-        group_key,
-        candidate_a,
-        candidate_b,
-        sum(n_hours) as n_hours,
-        count(*) as n_weeks,
-        sum(abs_error_sum_a) / sum(n_hours) as mae_a,
-        sum(abs_error_sum_b) / sum(n_hours) as mae_b
-    from weekly_pair_sums
-    group by group_key, candidate_a, candidate_b
+        a.group_key,
+        a.candidate as candidate_a,
+        b.candidate as candidate_b,
+        a.n_hours,
+        a.n_weeks,
+        a.mae as mae_a,
+        b.mae as mae_b
+    from candidate_totals as a
+    inner join candidate_totals as b
+        on
+            a.group_key = b.group_key
+            and a.candidate < b.candidate
 ),
 
 group_columns as (

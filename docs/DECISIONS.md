@@ -111,3 +111,13 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 - In SQL, not Python: the warehouse stays the single place results come from, and no numpy/pandas dependency is added. Draws use `hash()`, so rebuilds give identical numbers. This was checked, and one interval was recomputed independently in plain Python (ECMWF minus GFS wind, lead 3: SQL -1.12 to -0.77, Python -1.12 to -0.76).
 - 1,000 resamples; the build went from about 5 s to about 7.5 s.
 - Caveat: 72 intervals at 95% means a few borderline calls could be luck. Only results with wide margins should be stated as findings.
+
+## 2026-12-21: Bias correction trained on 2024, tested on 2025-26, compared through the matched-hours machinery
+
+- What: `mart_correction_parameters` (fit), `fct_corrected_errors` (apply), and two new comparisons in `fct_matched_errors` (`corrected_models`, `corrected_levels`).
+- Methods: additive (subtract mean error) and linear (observed ≈ a + b × forecast). These are the two simplest forms of model output statistics. Seasonal or multi-predictor corrections can come later if these leave a clear pattern.
+- Split by time, not at random: a random split would put neighbouring, correlated hours in both sets and flatter the scores. One training year covers every season once.
+- Wind floored at 0 after correction.
+- Corrected candidates go into `fct_matched_errors` as `<model or level>/<correction>`, so matched hours and bootstrap intervals come for free with no new comparison code.
+- Performance: that took `mart_matched_differences` from 72 to 912 pairs and the build to about 98 s. Rewritten to resample each candidate once and subtract per replicate (identical arithmetic, because candidates in a group share hours). The build is back to about 11 s, and all 72 earlier rows are byte-identical.
+- Limit: lead-time comparisons are surface-only (the previous-runs backfill has no pressure levels), so "corrected 850 hPa at lead 3" can't be scored until the daily pressure-level pulls have a training year (from about 2027-12).

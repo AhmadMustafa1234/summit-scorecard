@@ -74,10 +74,20 @@ Key: (`source`, `dataset`, `model`, `location`, `variable`, `level`, `lead_days`
 - `n_pairs` (hours), `n_days` (distinct UTC days, the more honest sample size), `first_day`, `last_day`.
 - `bias` (mean error), `mae`, `rmse`, in standard units, rounded to 0.01.
 
+### mart_correction_parameters
+Key: (`dataset`, `location`, `model`, `level`, `variable`, `lead_days`). Learned from 2024 only (the training year); backfill datasets only.
+- `n_training_hours`, `mean_error` (for the additive correction), `intercept` and `slope` (least-squares fit of observed on forecast, for the linear correction).
+
+### fct_corrected_errors
+Key: (`dataset`, `location`, `model`, `level`, `variable`, `lead_days`, `valid_at`, `correction`). Test period only (2025-01-01 on).
+- `correction`: `raw`, `additive` (forecast - mean_error) or `linear` (intercept + slope × forecast).
+- `observed_value`, `corrected_value` (wind floored at 0), `error` = corrected - observed.
+
 ### fct_matched_errors
 Key: (`comparison`, `location`, `variable`, `lead_days`, `held_fixed`, `candidate`, `valid_at`). Errors kept only for hours that every candidate in the group covers.
 - `comparison = 'models'`: `candidate` is a model, `held_fixed` is the level (`surface`). Previous-runs backfill, leads 1-7.
 - `comparison = 'levels'`: `candidate` is a level, `held_fixed` is the model. Historical record, lead 0.
+- `comparison = 'corrected_models'` / `'corrected_levels'`: the same, after bias correction, test period only. `candidate` is `<model or level>/<correction>`, e.g. `850hPa/linear`.
 - `error` is forecast - observed. Temperature and wind speed only; gusts are excluded (ECMWF has none, and METAR gusts exist only in gusty hours).
 
 ### mart_matched_scores

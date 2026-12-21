@@ -10,7 +10,8 @@ Phase 0 (feasibility) is mostly done. Phase 1 (collectors) is running, and the f
 
 1. **Synoptic:** trial verified. It serves NWAC's Camp Muir, Sunrise, Paradise Wind and Pan Dome. A collector is built and tested but **not scheduled**: the terms forbid redistributing raw data, and you asked why collect what we can't use (DECISIONS). Raw files are git-ignored.
 2. **Matched-hours comparison built** (`fct_matched_errors`, `mart_matched_scores`, `mart_matched_differences`): models and levels scored on identical hours, with 95% week-block bootstrap intervals. Validated: rebuilds are identical, and one interval was recomputed independently in Python and matched. Results below.
-3. Tests: 47 pass. Build about 7.5 s.
+3. **Bias correction built** (`mart_correction_parameters`, `fct_corrected_errors`): trained on 2024, scored on 2025-26 through the same matched comparison. Results below.
+4. Tests: 52 pass. Build about 11 s.
 
 ### Matched-hours results (Mount Washington, 2024-01 to 2026-11, about 147-153 weeks per comparison)
 
@@ -26,6 +27,15 @@ Only differences whose 95% interval clearly excludes zero are listed as findings
 - **Wind: free-air beats 10 m by 19-29 km/h in every model** (intervals all far from 0). That's the strongest result so far.
 - GFS: 800 hPa best (18.0), narrowly ahead of 700 hPa (by 0.6, interval 0.08 to 1.2, borderline). GEM: 700 and 800 hPa tied at 16.05 (different series, checked). ECMWF: 700 hPa (18.0) beats 850 hPa (19.9). ECMWF has no 800 hPa.
 - Temperature: surface is best for GFS (1.73 °C) and ECMWF (2.78). For GEM, 800 hPa (1.95) beats surface (2.46).
+
+### Bias correction (trained on 2024, scored on 2025-01 to 2026-11, out of sample)
+
+- **A simple linear correction more than halves 10 m wind error**: MAE 38-53 → 14-25 km/h depending on model and lead. Linear was never worse than additive, and clearly better in 51 of 64 matched comparisons.
+- **Corrected free-air wind still beats corrected 10 m wind** in every model, by 3.6-7.7 km/h (lead 0). Best corrected summit wind: GEM 800 hPa 10.2 km/h, ECMWF 850 hPa 11.6, GFS 850 or 800 hPa about 12 (tied).
+- **Surprise: after correction, 850 hPa becomes the best level for temperature in all three models** (1.3-1.4 °C) and for wind in ECMWF and GFS, though raw 850 hPa was poor. 850 hPa sits about 450 m below the summit, so its raw values are offset, but its variation tracks the summit best. Why it beats 800 hPa for wind is **unverified**.
+- Corrected models by lead: GFS is best for temperature at lead 1. From lead 3, ECMWF is best for temperature by 0.3-0.4 °C. Wind: GEM is best at leads 1-2. From lead 3, ECMWF and GEM are tied and both about 1 km/h better than GFS.
+- Correction removes most but not all bias in the test years (wind still 1-5 km/h low), so error characteristics drift a little from year to year.
+- What this means for the climb tool: the useful forecast is a corrected free-air (800-850 hPa) wind, which needs lead-specific training data. That's what the daily pressure-level pulls are building. About a year of them is needed before corrected free-air forecasts can be scored by lead.
 
 ## Read this first (Ahmad, morning of 2026-12-21)
 
@@ -82,9 +92,11 @@ Nothing half-done. Both backfills finished, and `make build` passes all data tes
 
 ## Next 3 tasks
 
-1. Out-of-sample bias correction: wind error is almost all bias, so learn each model's and level's mean error on 2024 and score the corrected forecasts on 2025-26. This shows how good a simply corrected forecast can be, and whether 10 m wind is usable after correction (Phase 2).
+1. First results page (Phase 3 start): a static page built from the marts, showing the headline findings (free-air vs 10 m, correction, models by lead) with intervals. **Blocked on Ahmad's hosting decision** (see questions). The page can be built locally meanwhile.
 2. Watch the first scheduled runs (2026-12-22 onward) for 7 clean days.
 3. Cascades data gate (due 2027-01-31): wait for replies from NWAC, Synoptic (Open Access) and MWOBS, all emailed 2026-12-21. Meanwhile Ahmad downloads one Camp Muir season CSV by hand from the NWAC portal so we can see its columns. If no reply by about 2027-01-10, follow up.
+
+Smaller follow-ups: check Open-Meteo's docs on what `gfs_seamless` blends at short leads (explains the lead-1 jump); try a seasonal correction if the linear residuals show a seasonal pattern.
 
 Also still open for Phase 0: the job-posting stack check (Ahmad), deciding whether to move to dbt after that check, and the public deploy target (see questions).
 

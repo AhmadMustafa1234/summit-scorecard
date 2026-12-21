@@ -13,7 +13,13 @@ import pytest
 from pipeline.build_warehouse import connect
 
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
-MATCHED_MODELS = ["fct_matched_errors", "mart_matched_scores", "mart_matched_differences"]
+MATCHED_MODELS = [
+    "mart_correction_parameters",
+    "fct_corrected_errors",
+    "fct_matched_errors",
+    "mart_matched_scores",
+    "mart_matched_differences",
+]
 START = dt.datetime(2025, 1, 6, 12, tzinfo=dt.UTC)
 
 

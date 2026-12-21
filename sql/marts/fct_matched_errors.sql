@@ -9,6 +9,10 @@
 --   levels: which vertical level represents the summit? Candidates are
 --           levels within one model (held_fixed = the model), from the
 --           historical record (about lead 0).
+--   corrected_models, corrected_levels: the same two questions after bias
+--           correction. Candidates are '<model or level>/<correction>'
+--           (raw, additive, linear), test period only (2025-01-01 on).
+--           See fct_corrected_errors.
 --
 -- Gusts are left out: ECMWF has none in the backfill, and METAR gusts only
 -- exist in gusty hours, so a matched gust comparison would be lopsided.
@@ -44,6 +48,34 @@ with candidates as (
     where
         dataset = 'historical'
         and variable in ('temperature', 'wind_speed')
+
+    union all
+
+    select
+        'corrected_models' as comparison,
+        location,
+        variable,
+        lead_days,
+        level as held_fixed,
+        model || '/' || correction as candidate,
+        valid_at,
+        error
+    from fct_corrected_errors
+    where dataset = 'previous_runs' and level = 'surface'
+
+    union all
+
+    select
+        'corrected_levels' as comparison,
+        location,
+        variable,
+        lead_days,
+        model as held_fixed,
+        level || '/' || correction as candidate,
+        valid_at,
+        error
+    from fct_corrected_errors
+    where dataset = 'historical'
 ),
 
 candidates_per_group as (

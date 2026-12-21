@@ -68,6 +68,12 @@ New ideas: `having` to keep only hours every candidate covers, `semi join`, a se
 - Why `hash(group, replicate, draw) % n_weeks` and not `random()`?
 - Exercise: `tests/test_matched_comparison.py::test_interval_comes_from_resampling_weeks_not_hours` expects `ci_low` to be exactly 0. Explain why before you run it.
 
+### 6c. `mart_correction_parameters.sql` and `fct_corrected_errors.sql`
+New ideas: `regr_slope` and `regr_intercept` (least squares in SQL), a train/test split by date, `cross join (values ...)` to make one row per method.
+- Why must the parameters come from 2024 only? What number would you get if you fitted on all years and scored 2025, and why would it be dishonest?
+- The linear fit for 10 m wind has slopes of 2-5. What does a slope of 4 say about how the models see summit wind?
+- Exercise: `tests/test_bias_correction.py::test_parameters_come_from_2024_only_and_never_see_the_test_period`. Change the training cutoff in the SQL to 2026 on a scratch copy, predict which assertion fails, then run it. (Don't commit.)
+
 ### 7. `sql/tests/*.sql`
 - Each test returns the bad rows. Why is that easier to work with than returning true or false?
 - Break one on purpose: add a duplicate line to a raw observation file in a scratch copy and watch `unique_observation_keys` fail. (Don't commit it.)

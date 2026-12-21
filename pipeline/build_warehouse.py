@@ -31,6 +31,8 @@ MODELS = [
     "marts/fct_forecasts.sql",
     "marts/fct_forecast_observation_pairs.sql",
     "marts/mart_scorecard.sql",
+    "marts/mart_correction_parameters.sql",
+    "marts/fct_corrected_errors.sql",
     "marts/fct_matched_errors.sql",
     "marts/mart_matched_scores.sql",
     "marts/mart_matched_differences.sql",
