@@ -13,6 +13,7 @@ Phase 0: feasibility spike and setup. Data gate deadline: **2027-01-31**.
 - Confirmed that KMWN hourly observations can be downloaded from IEM, at least for recent days.
 - `uv` and `gh` installed with Homebrew. Bare uv project pinned to Python 3.12 (`uv run python --version` → 3.12.16).
 - NWS User-Agent now reads its contact from the `NWS_CONTACT` env var. The script refuses to run without it.
+- Private GitHub repo created: github.com/AhmadMustafa1234/summit-scorecard (branch `master`).
 
 ## Early evidence (8 hours of data, not a finding yet)
 
@@ -42,7 +43,7 @@ Also in Phase 0, still to do: draft the NWAC and Mount Washington Observatory em
 
 ## Open questions for Ahmad
 
-- Private GitHub repo: waiting on Ahmad to sign in to `gh` (browser sign-in). Then `gh repo create summit-scorecard --private --source . --push`.
+- None open right now.
 
 ## 5 hrs/week mode (from 2027-03-26 if needed)
 
