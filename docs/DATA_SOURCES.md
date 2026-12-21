@@ -76,8 +76,30 @@ Evidence for each claim is a file in `data/raw/phase0/`, produced by `make probe
 
 Baker and Rainier summit elevations are commonly published figures, not values we measured.
 
-## Not yet checked
+## Cascades observations (data gate, deadline 2027-01-31)
 
-- NWAC telemetry (Mount Baker and Rainier stations). Needs the access email first.
-- SNOTEL and Synoptic/MesoWest, as data-gate fallbacks.
-- Mount Washington Observatory Higher Summits Forecast. Terms check first.
+Researched 2026-12-21 from public pages. **No Cascades data has been downloaded yet.**
+
+Candidate stations, as listed on NWS Seattle's mountain forecast page (weather.gov/sew/mountainforecast). The page shows temperature, wind speed and gust for each. It says the stations are not owned or maintained by NWS, and as far as we know they are NWAC's.
+
+| Station | ID | Elevation | Below its summit |
+|---|---|---|---|
+| Mount Rainier - Camp Muir | MU101 | 10,110 ft (about 3,080 m) | about 1,310 m |
+| Mount Rainier - Sunrise (upper) | SUN69 | 6,880 ft (about 2,100 m) | about 2,290 m |
+| Mount Rainier - Paradise | PVC54 | 5,400 ft (about 1,650 m) | about 2,750 m |
+| Mount Baker - Pan Dome | MTB50 | 5,020 ft (about 1,530 m) | about 1,750 m |
+
+What this means, honestly:
+- **Camp Muir is the only station anywhere near summit height**, and it sits close to the 700 hPa level we already collect. It is the strongest candidate for the gate.
+- **Baker has no high-elevation observations.** Pan Dome is a ski-area ridge station far below the summit. Baker forecasts can be collected but not verified at summit height. One option is to use error statistics from Camp Muir as a proxy for Baker, clearly labeled as a proxy.
+- SNOTEL stations near both peaks (e.g. Wells Creek, Paradise) are mid-elevation, and the search did not confirm that any have wind sensors. They are a weak fallback for wind.
+
+Ways to get the data:
+1. **NWAC API:** by request to forecasters@nwac.us. A draft email is in `docs/drafts/nwac_api_request.md` for Ahmad to send. Status: **not requested**.
+2. **NWAC portal CSV downloads:** allowed for manual backfill, by year and station. NWAC asks that the portal not be scraped. Status: **unverified**. Next step: Ahmad downloads one Camp Muir season by hand so we can see the columns.
+3. **Synoptic Data (MesoWest):** its Open Access program gives free API access to students at US universities for short-term research and coursework, with a .edu email required. Ahmad's Drexel address may qualify. Whether NWAC stations are included in the free tier is **unknown**. Status: **not signed up**, Ahmad's call.
+4. Not to use: an unofficial `nwac` Python package on GitHub that downloads portal data. NWAC asks people not to scrape the portal, so we won't.
+
+Gate status: (1) Cascades observations: **open**, with a likely path through Camp Muir. (2) Free-air forecasts at 700 to 600 hPa: **live collection running since 2026-12-21. Backfill blocked**, since Open-Meteo Previous Runs has no pressure levels at lead offsets.
+
+## Not yet checked
