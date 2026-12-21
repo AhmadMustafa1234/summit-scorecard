@@ -117,7 +117,7 @@ Also still open for Phase 0: the job-posting stack check (Ahmad), deciding wheth
 
 ## Open questions for Ahmad
 
-- **Synoptic:** trial verified 2026-12-21, and the collector is built but not scheduled (DECISIONS: raw data can't be redistributed, so it's kept out of git). Open Access requested. When they reply, also ask for written OK to publish summary error statistics. Camp Muir wind reads 0.0 for all of 2026-12-14..20, probably an iced sensor.
+- **Synoptic:** replied 2026-12-21. Open Access gives 1 year of history (rolling) for Washington, which is enough for the data gate. Ahmad submits the Open Access form (answers drafted in chat 2026-12-21). On approval: backfill the year at once, decide where raw files live (not the public repo), schedule daily collection, and backfill Open-Meteo forecasts for Rainier over the same year. When they reply, also ask for written OK to publish summary error statistics. Camp Muir wind reads 0.0 for all of 2026-12-14..20, probably an iced sensor.
 - **Exercise still open:** the primary key for NWS gridpoint `temperature.values`. Now answered by `stg_forecasts_nws`, so check whether your answer matches the model's key.
 - Please change your GitHub password if you haven't. It was typed in chat.
 
