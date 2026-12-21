@@ -4,7 +4,22 @@ An ongoing, honest scorecard of how mountain weather forecasts perform against r
 
 **Decision support only, not a safety guarantee.**
 
-Status: Phase 0 (feasibility). See `docs/STATUS.md`.
+Status: Phase 0 (feasibility), with Phase 1 collection already running. See `docs/STATUS.md`.
+
+## How it works
+
+```
+GitHub Actions, daily 12:15 UTC          make build (local, about 5 s)
+---------------------------------        ------------------------------------------------
+pipeline/collect_forecasts.py     -->    data/raw/  -->  sql/staging/  -->  sql/marts/  -->  mart_scorecard
+pipeline/collect_observations.py  -->    (gzipped,        (long format,     (forecasts
+pipeline/backfill_open_meteo.py   -->     committed)       °C, km/h, UTC)    joined to obs)
+  (manual, monthly)                                                          + sql/tests/ data tests
+```
+
+- Collectors save API responses untouched, one file per source, location and day (or month for the backfill). Reruns never duplicate.
+- `data/warehouse.duckdb` is rebuilt from the raw files every time and is not committed. Every number in it traces back to a raw file.
+- Locations and their observation stations live in one file, `data/reference/locations.csv`, read by both Python and SQL.
 
 ## Run it
 
@@ -15,12 +30,16 @@ NWS requires a contact in the User-Agent header. Set yours first:
 ```
 export NWS_CONTACT=you@example.com
 make help
-make probe     # call each data source for Mount Washington, save raw responses to data/raw/phase0/
-make collect   # save today's forecasts for every location to data/raw/<source>/<location>/<date>.json.gz
-make test
+uv sync                       # install Python 3.12 and dependencies
+make collect                  # today's NWS and Open-Meteo forecasts for every location
+make observations             # finished days of summit observations from the last 7 days
+make backfill                 # past Open-Meteo forecasts (leads 1-7 days), finished months since 2024-01
+make build                    # rebuild data/warehouse.duckdb and run the SQL data tests
+make test                     # Python tests, including SQL logic on small fixtures
+uv run pre-commit install     # lint Python (ruff) and SQL (sqlfluff) before each commit
 ```
 
-The daily collection runs on GitHub Actions (`.github/workflows/collect.yml`) and needs a repo secret named `NWS_CONTACT`.
+Daily collection runs on GitHub Actions (`.github/workflows/collect.yml`) and needs a repo secret named `NWS_CONTACT`. `checks.yml` runs lint and tests on every code push. `make probe` reruns the Phase 0 source checks.
 
 ## Data sources
 
@@ -29,9 +48,9 @@ The daily collection runs on GitHub Actions (`.github/workflows/collect.yml`) an
 | Open-Meteo Previous Runs API | Model forecasts at fixed lead times | Free tier, non-commercial | Surface verified; pressure-level backfill blocked |
 | Open-Meteo Forecast API | Daily live forecasts incl. pressure levels | Free tier, non-commercial | Verified |
 | NWS api.weather.gov gridpoints | NWS point forecasts | US government, public domain | Verified |
-| Iowa Environmental Mesonet ASOS | KMWN summit observations | To record | Verified (recent data) |
+| Iowa Environmental Mesonet ASOS | KMWN summit observations | Public domain; credit to IEM requested | Verified, 2024-01 onward |
 
-Details and evidence: `docs/DATA_SOURCES.md`.
+Details and evidence: `docs/DATA_SOURCES.md`. Any page that shows the data must credit "Weather data by Open-Meteo.com" (CC BY 4.0) and the Iowa Environmental Mesonet.
 
 ## Installed tools
 
@@ -48,4 +67,6 @@ Details and evidence: `docs/DATA_SOURCES.md`.
 - `docs/STATUS.md`: where the project is now
 - `docs/DECISIONS.md`: decision log
 - `docs/DATA_SOURCES.md`: every source, with evidence
-- `docs/DATA_DICTIONARY.md`: tables and columns
+- `docs/DATA_DICTIONARY.md`: raw files, tables, columns and data tests
+- `docs/SQL_WALKTHROUGH.md`: guided reading of the SQL models, with questions
+- `docs/drafts/`: emails for Ahmad to send (NWAC, Mount Washington Observatory)

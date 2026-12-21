@@ -12,7 +12,8 @@ Evidence for each claim is a file in `data/raw/phase0/`, produced by `make probe
 ## Open-Meteo Previous Runs API
 
 - Endpoint: `https://previous-runs-api.open-meteo.com/v1/forecast`
-- Terms: free tier is non-commercial only. Rate limits and attribution: **to record** from open-meteo.com/en/terms.
+- Terms (read 2026-12-21): free tier is non-commercial only (no subscriptions or ads). Limits: under 10,000 calls a day, 5,000 an hour, 600 a minute and 300,000 a month. A request with more than 10 variables or more than 2 weeks of data counts as several calls (e.g. 15 variables over 2 weeks = 1.5 calls). License CC BY 4.0. Pages showing the data must link "Weather data by Open-Meteo.com".
+- Our use: the backfill is about 650 counted calls in total; daily collection is about 15 calls a day.
 - What we saw (`openmeteo_prevruns_surface.json`):
   - Returns hourly values in UTC when `timezone=UTC` is passed. Units: °C, km/h by default (knots with `wind_speed_unit=kn`).
   - Grid point returned: 44.2719, -71.3315, about 2.3 km west of the summit. Reported elevation 1908 m.
@@ -41,7 +42,7 @@ Evidence for each claim is a file in `data/raw/phase0/`, produced by `make probe
 ## Iowa Environmental Mesonet ASOS archive: KMWN observations
 
 - Endpoint: `https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=MWN&...`
-- Terms: **to record**.
+- Terms (mesonet.agron.iastate.edu/disclaimer.php, read 2026-12-21): "in the public domain and may be used freely by anyone for any lawful purpose". Crediting the Iowa Environmental Mesonet of Iowa State University "would be appreciated". No rate limits are stated. We make one small request a day.
 - What we saw (`iem_asos_mwn.csv`): 49 rows for 2026-12-17..18 UTC (about one per hour, plus extra reports), reported at irregular minutes such as :47, :50, :53 and :55, not on the hour. Fields: temperature °F, wind knots, gust knots. Gust is `M` (missing) when no gust was reported.
 - `day2=19` returned data through 2026-12-18 23:50, so the end date is exclusive.
 - History depth: the IEM station record says the archive starts 1972-12-31, but it has holes (2005-01-15 returned no rows).
