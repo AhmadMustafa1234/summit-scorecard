@@ -38,6 +38,18 @@ Mean absolute error (n_days) at lead days 1 / 3 / 5 / 7:
 | ECMWF (ecmwf_ifs025) | 2.8 / 3.0 / 3.2 / 3.7 | 47 / 47 / 47 / 47 | no gusts in backfill |
 | GEM (gem_seamless) | 2.6 / 3.0 / 3.3 / 3.9 | 44 / 51 / 51 / 51 | 55 / 63 / 65 / 67 |
 
+**Which level represents the summit? (GFS historical record, about lead 0, 1,035 days, same hours for every level)**
+
+| GFS level | wind MAE km/h | wind bias | temp MAE °C | temp bias |
+|---|---|---|---|---|
+| surface (10 m / 2 m) | 37.2 | -36.8 | **1.7** | -1.2 |
+| 850 hPa | 20.8 | -19.7 | 3.6 | +3.5 |
+| 800 hPa | **17.9** | -15.7 | 2.2 | +1.6 |
+| 700 hPa | 18.5 | -8.3 | 4.0 | -2.8 |
+
+- **800 hPa wind roughly halves the summit wind error compared with 10 m wind.** Surface temperature is best, because Open-Meteo already adjusts 2 m temperature to the grid elevation (1,908 m). So a summit forecast probably needs surface temperature with 800 hPa wind.
+- That makes the daily pressure-level pulls (since 2026-12-21) the only lead-time record for the best wind predictor. ECMWF and GEM historical: pending the backfill.
+
 - **Wind error is almost all bias.** Every model's 10 m wind is 35-51 km/h below observed at every lead, and MAE ≈ |bias|. The models aren't so much wrong about the weather as about which air they describe. Next step: does 800 or 700 hPa wind fit better? (historical backfill)
 - Temperature is 1-2 °C too cold for every model. ECMWF degrades slowest with lead. GFS is best at day 1.
 - GFS and GEM both jump between lead 1 and later leads, and ECMWF doesn't. That fits a high-resolution North American model being blended in at short leads. **Unverified.**
