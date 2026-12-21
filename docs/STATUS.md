@@ -1,10 +1,23 @@
 # Status
 
-_Last updated: 2026-12-21, afternoon session_
+_Last updated: 2026-12-21, evening session (Ahmad away ~2 h)_
 
 ## Current phase
 
 Phase 0 (feasibility) is mostly done. Phase 1 (collectors) is running, and the first Phase 2 pieces (warehouse, scorecard) exist. Data gate deadline: **2027-01-31**.
+
+## Read this first (Ahmad, evening of 2026-12-21)
+
+Everything below is pushed and live at https://ahmadmustafa1234.github.io/summit-scorecard/ unless marked.
+1. **Synoptic Open Access approved and used.** A full year (2025-12-22 to 2026-12-20) for Camp Muir, Sunrise Upper, Paradise Wind and Pan Dome is on your Mac only (git-ignored). **Data gate (1) is met.**
+2. **Camp Muir verified** at the station's own position. 700 hPa temperature is within about 1.5 °C with almost no bias, while 2 m temperature runs 3-4 °C cold. The anemometer reads a frozen zero in 37% of hours; those hours (and their gusts) are flagged and left out, and the page says this may flatter the wind scores. Only year-long summaries are published (`data/published/`, at least 100 hours per row, enforced), with Synoptic's credit line.
+3. **Corrected 7-day outlook** for Mount Washington on the page, refreshed after every daily collection.
+4. **"One storm, hour by hour":** 17-18 Feb 2025, summit average 154 km/h; GFS a day ahead said 44, corrected 109.
+5. **Quality flags extended:** gusts are flagged when the same hour's wind speed is; known gaps added for MU101 and SUN69.
+6. **Six more models** (JMA, ICON, CMA, UKMO, NOAA NBM, ECMWF's AI model) backfilled for Mount Washington and scored in a separate `models_extended` comparison. **Page section ready but published only once the download finished** (see the last commit).
+7. A bug caught and fixed: page queries didn't filter by location, so Camp Muir numbers leaked into Mount Washington sentences in local builds (never in the published page).
+
+Nothing cost money; no new tools were installed; no Synoptic raw data is in git (checked before every commit).
 
 ## Latest (2026-12-21, afternoon session)
 

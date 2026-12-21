@@ -52,6 +52,10 @@ EXTRA_PREVIOUS_RUNS_MODELS = {
 }
 LEAD_DAYS = range(1, 8)
 PAUSE_SECONDS = 2  # be polite to the free API between requests
+# Some month requests hang on the server for minutes (seen 2026-12-21). Fail fast
+# and move on; a rerun fetches only the months still missing.
+REQUEST_TIMEOUT_SECONDS = 90
+ATTEMPTS = 2
 
 # 850-700 hPa brackets Mount Washington (about 800 hPa) and Camp Muir (about 700 hPa).
 HISTORICAL_PRESSURE_VARIABLES = [
@@ -134,8 +138,8 @@ def main(argv: list[str]) -> int:
         return 2
     dataset, first_month = argv
     today = dt.datetime.now(dt.UTC).date()
-    with httpx.Client(timeout=300, follow_redirects=True) as client:
-        failures = backfill(client, dataset, month_start(first_month), today)
+    with httpx.Client(timeout=REQUEST_TIMEOUT_SECONDS, follow_redirects=True) as client:
+        failures = backfill(client, dataset, month_start(first_month), today, attempts=ATTEMPTS)
     return 1 if failures else 0
 
 
