@@ -10,7 +10,7 @@ Phase 0 (feasibility) is mostly done. Phase 1 (collectors) is running, and the f
 
 What happened overnight, in order. Every item is committed and pushed.
 1. **Observations:** KMWN hourly reports from the Iowa Environmental Mesonet, backfilled from 2024-01-01 and collected daily (`pipeline/collect_observations.py`).
-2. **Open-Meteo backfill:** past forecasts at leads 1-7 days for Mount Washington, 3 models, since 2024-01 (`pipeline/backfill_open_meteo.py previous_runs`).
+2. **Open-Meteo backfill:** past forecasts at leads 1-7 days for Mount Washington, 3 models, 2024-01 to 2026-11. Complete: 105 files, committed.
 3. **Warehouse:** DuckDB, with SQL staging → marts → `mart_scorecard`, plus 6 SQL data tests (`make build`, about 5 s). **You asked me to write the SQL**, so the brief's ownership rule changed (logged in DECISIONS.md). To make it yours, work through `docs/SQL_WALKTHROUGH.md`.
 4. **Quality tooling:** ruff, sqlfluff and pre-commit. CI (`checks.yml`) runs lint and tests on every push.
 5. **Anthropic `frontend-design` skill**, installed at project level after reading both files. No plugins installed (reasons in DECISIONS.md).
@@ -28,12 +28,20 @@ What happened overnight, in order. Every item is committed and pushed.
 - Warehouse traced by hand for one pair (2024-06-15 12:00 UTC, GFS lead 3): the raw IEM row and raw Open-Meteo value match the mart exactly.
 - 33 Python tests (collectors, backfill, and SQL logic on small fixtures, including a time zone trap) and 6 SQL data tests, all passing locally and in CI.
 
-## Early evidence (Mount Washington, GFS, backfill, about 890 days; not a finding yet)
+## Early evidence (Mount Washington, Open-Meteo backfill 2024-01 to 2026-11, about 1,030-1,050 days per model; not a finding yet)
 
-- 10 m wind is about **48 km/h too low** on average at every lead. Gusts are about 70 km/h too low.
-- Temperature is about 2 °C too cold. MAE goes from about 1.9 °C (day 1) to 4.5 °C (day 7).
-- MAE jumps between day 1 and day 2. A possible cause is a high-resolution model blended in at short leads. **Unverified.**
-- Next question: does 800 or 700 hPa wind match the summit better than 10 m? The historical backfill (item 8) answers it once loaded.
+Mean absolute error (n_days) at lead days 1 / 3 / 5 / 7:
+
+| model | temperature °C | wind speed km/h | gust km/h |
+|---|---|---|---|
+| GFS (gfs_seamless) | 1.9 / 3.3 / 3.7 / 4.4 | 36 / 48 / 48 / 48 | 41 / 69 / 70 / 72 |
+| ECMWF (ecmwf_ifs025) | 2.8 / 3.0 / 3.2 / 3.7 | 47 / 47 / 47 / 47 | no gusts in backfill |
+| GEM (gem_seamless) | 2.6 / 3.0 / 3.3 / 3.9 | 44 / 51 / 51 / 51 | 55 / 63 / 65 / 67 |
+
+- **Wind error is almost all bias.** Every model's 10 m wind is 35-51 km/h below observed at every lead, and MAE ≈ |bias|. The models aren't so much wrong about the weather as about which air they describe. Next step: does 800 or 700 hPa wind fit better? (historical backfill)
+- Temperature is 1-2 °C too cold for every model. ECMWF degrades slowest with lead. GFS is best at day 1.
+- GFS and GEM both jump between lead 1 and later leads, and ECMWF doesn't. That fits a high-resolution North American model being blended in at short leads. **Unverified.**
+- **Caveat:** each model's numbers cover slightly different hours (ECMWF starts 2024-02-04, gusts are reported only in gusty hours). A fair head-to-head needs matched hours, which is a Phase 2 task.
 
 ## In progress
 
