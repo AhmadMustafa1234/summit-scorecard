@@ -1,0 +1,54 @@
+# Data sources
+
+Status meanings: **verified** = we called it and saw real data; **partial** = works but with a limit that matters; **unverified** = not called yet; **blocked** = called it and it can't give us what we need.
+
+Evidence for each claim is a file in `data/raw/phase0/`, produced by `make probe` on 2026-12-20.
+
+## Mount Washington reference point
+
+- Summit coordinates used: 44.2706, -71.3033.
+- KMWN station (NWS metadata): 44.27086, -71.30337, elevation 1908.7 m.
+
+## Open-Meteo Previous Runs API
+
+- Endpoint: `https://previous-runs-api.open-meteo.com/v1/forecast`
+- Terms: free tier is non-commercial only. Rate limits and attribution: **to record** from open-meteo.com/en/terms.
+- What we saw (`openmeteo_prevruns_surface.json`):
+  - Returns hourly values in UTC when `timezone=UTC` is passed. Units: °C, km/h by default (knots with `wind_speed_unit=kn`).
+  - Grid point returned: 44.2719, -71.3315, about 2.3 km west of the summit. Reported elevation 1908 m.
+  - Models tested: `gfs_seamless`, `ecmwf_ifs025`, `gem_seamless`. Lead offsets tested: `_previous_day1` and `_previous_day3`.
+  - `ecmwf_ifs025` `wind_gusts_10m_previous_day3` was null for all 96 hours. Gusts from that model aren't available at that lead.
+- Backfill depth: 2024-01-01 returned all nulls. Days checked from 2024-03-01 through 2025-06-01 were complete (24/24 hours for GFS and ECMWF). The exact start date is **unknown**, somewhere between 2024-01-02 and 2024-03-01.
+- Pressure levels:
+  - `temperature_800hPa` and `wind_speed_800hPa` with no lead offset work (HTTP 200).
+  - `temperature_800hPa_previous_day3` fails with HTTP 400: "invalid String value". **Pressure-level forecasts at fixed lead times can't be backfilled from this API.** We have to collect them daily ourselves, starting now.
+  - `ecmwf_ifs025` returned null for 800 hPa wind. Which pressure levels each model offers is **to check**.
+- Status: surface variables **verified**. Pressure-level backfill **blocked**. Pressure-level live collection **verified** (lead 0 only).
+
+## NWS gridpoint forecast API (api.weather.gov)
+
+- Endpoints: `/points/{lat},{lon}` → `/gridpoints/GYX/33,80` (raw numeric grid) and `/gridpoints/GYX/33,80/forecast/hourly` (text-friendly periods).
+- Terms: public domain US government data. A User-Agent header is required.
+- What we saw:
+  - Office GYX (Gray, Maine), grid cell 33,80. Time zone metadata America/New_York.
+  - **Grid cell elevation 1722 m, about 187 m below KMWN.** This is the elevation mismatch the brief warned about.
+  - The raw gridpoint has SI units (degC, km_h-1) and validTime given as ISO intervals such as `2026-12-20T17:00:00+00:00/PT1H` or `.../PT5H`. Some values cover several hours, so they must be expanded to hourly.
+  - The hourly product uses °F and strings like `"15 mph"`. **Use the raw gridpoint product, not the hourly one.**
+  - About 7 days of forecast per pull (`validTimes` = `2026-12-20T17:00Z/P7DT8H`). `updateTime` gives the issue time.
+- Backfill: none. Anything we don't collect is lost.
+- Status: **verified**.
+
+## Iowa Environmental Mesonet ASOS archive: KMWN observations
+
+- Endpoint: `https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=MWN&...`
+- Terms: **to record**.
+- What we saw (`iem_asos_mwn.csv`): 49 rows for 2026-12-17..18 UTC (about one per hour, plus extra reports), reported at irregular minutes such as :47, :50, :53 and :55, not on the hour. Fields: temperature °F, wind knots, gust knots. Gust is `M` (missing) when no gust was reported.
+- `day2=19` returned data through 2026-12-18 23:50, so the end date is exclusive.
+- History depth: **unknown**, not tested yet.
+- Status: **verified** for recent data.
+
+## Not yet checked
+
+- NWAC telemetry (Mount Baker and Rainier stations). Needs the access email first.
+- SNOTEL and Synoptic/MesoWest, as data-gate fallbacks.
+- Mount Washington Observatory Higher Summits Forecast. Terms check first.
