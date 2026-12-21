@@ -14,6 +14,12 @@ with units as (
     from stg_forecasts_open_meteo_previous_runs
     union all
     select
+        'open_meteo historical' as dataset,
+        variable,
+        unit
+    from stg_forecasts_open_meteo_historical
+    union all
+    select
         'nws daily_pull' as dataset,
         variable,
         unit

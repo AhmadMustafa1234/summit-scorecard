@@ -1,17 +1,20 @@
-"""Backfill of past Open-Meteo forecasts at fixed lead times (Previous Runs API).
+"""Backfill of past Open-Meteo forecasts, one file per finished month.
 
-For each finished calendar month, saves one gzipped JSON per location and
-model at data/raw/open_meteo_previous_runs/<location>/<model>/<YYYY-MM>.json.gz,
-in the same wrapper as the daily collector (fetched_at_utc, url, response).
+Two datasets, saved at data/raw/open_meteo_<dataset>/<location>/<model>/<YYYY-MM>.json.gz
+in the same wrapper as the daily collector (fetched_at_utc, url, response):
 
-`<variable>_previous_dayN` is the value the model forecast N days (N x 24 h)
-before the valid time. Pressure levels are not offered with lead offsets
-(see docs/DATA_SOURCES.md), so this covers surface variables only.
+- previous_runs: surface variables at fixed leads. `<variable>_previous_dayN`
+  is the value the model forecast N days (N x 24 h) before the valid time.
+  Pressure levels are not offered with lead offsets.
+- historical: surface and pressure-level variables from the first hours of
+  each model run (about lead 0). No lead times, but it shows which vertical
+  level best matches summit observations.
 
 Months already saved are skipped, so reruns are safe. The current month is
 never saved because it is unfinished.
 
-Run:  uv run python -m pipeline.backfill_open_meteo 2024-01
+Run:  uv run python -m pipeline.backfill_open_meteo previous_runs 2024-01
+      uv run python -m pipeline.backfill_open_meteo historical 2024-01
 """
 
 import datetime as dt
@@ -23,13 +26,29 @@ import httpx
 
 from pipeline.collect_forecasts import LOCATIONS, OPEN_METEO_MODELS, SURFACE_VARIABLES, fetch_json, save_raw
 
-RAW_DIR = Path("data/raw/open_meteo_previous_runs")
+RAW_DIR = Path("data/raw")
 
 # Only locations with observations to verify against. Open-Meteo keeps this
 # archive, so others can be backfilled later without losing anything.
 BACKFILL_LOCATIONS = ["mount_washington"]
 LEAD_DAYS = range(1, 8)
 PAUSE_SECONDS = 2  # be polite to the free API between requests
+
+# 850-700 hPa brackets Mount Washington (about 800 hPa) and Camp Muir (about 700 hPa).
+HISTORICAL_PRESSURE_VARIABLES = [
+    f"{variable}_{level}hPa" for variable in ["temperature", "wind_speed"] for level in [850, 800, 700]
+]
+
+DATASETS = {
+    "previous_runs": {
+        "base_url": "https://previous-runs-api.open-meteo.com/v1/forecast",
+        "variables": [f"{variable}_previous_day{lead}" for variable in SURFACE_VARIABLES for lead in LEAD_DAYS],
+    },
+    "historical": {
+        "base_url": "https://historical-forecast-api.open-meteo.com/v1/forecast",
+        "variables": SURFACE_VARIABLES + HISTORICAL_PRESSURE_VARIABLES,
+    },
+}
 
 
 def month_start(text: str) -> dt.date:
@@ -50,29 +69,32 @@ def month_end(month: dt.date) -> dt.date:
     return (month + dt.timedelta(days=32)).replace(day=1) - dt.timedelta(days=1)
 
 
-def previous_runs_url(lat: float, lon: float, model: str, month: dt.date) -> str:
-    hourly = ",".join(f"{variable}_previous_day{lead}" for variable in SURFACE_VARIABLES for lead in LEAD_DAYS)
+def month_url(dataset: str, lat: float, lon: float, model: str, month: dt.date) -> str:
+    settings = DATASETS[dataset]
+    hourly = ",".join(settings["variables"])
     return (
-        "https://previous-runs-api.open-meteo.com/v1/forecast"
+        f"{settings['base_url']}"
         f"?latitude={lat}&longitude={lon}&hourly={hourly}&models={model}"
         f"&start_date={month.isoformat()}&end_date={month_end(month).isoformat()}&timezone=UTC"
     )
 
 
-def raw_path(location: str, model: str, month: dt.date) -> Path:
-    return RAW_DIR / location / model / f"{month:%Y-%m}.json.gz"
+def raw_path(dataset: str, location: str, model: str, month: dt.date) -> Path:
+    return RAW_DIR / f"open_meteo_{dataset}" / location / model / f"{month:%Y-%m}.json.gz"
 
 
-def backfill(client: httpx.Client, first: dt.date, today: dt.date, pause: float = PAUSE_SECONDS, **retry) -> list[str]:
+def backfill(
+    client: httpx.Client, dataset: str, first: dt.date, today: dt.date, pause: float = PAUSE_SECONDS, **retry
+) -> list[str]:
     failures = []
     for location in BACKFILL_LOCATIONS:
         coords = LOCATIONS[location]
         for model in OPEN_METEO_MODELS:
             for month in finished_months(first, today):
-                path = raw_path(location, model, month)
+                path = raw_path(dataset, location, model, month)
                 if path.exists():
                     continue
-                url = previous_runs_url(coords["lat"], coords["lon"], model, month)
+                url = month_url(dataset, coords["lat"], coords["lon"], model, month)
                 try:
                     data = fetch_json(client, url, **retry)
                     if "hourly" not in data:
@@ -87,12 +109,13 @@ def backfill(client: httpx.Client, first: dt.date, today: dt.date, pause: float 
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 1:
-        print("usage: python -m pipeline.backfill_open_meteo YYYY-MM", file=sys.stderr)
+    if len(argv) != 2 or argv[0] not in DATASETS:
+        print(f"usage: python -m pipeline.backfill_open_meteo {{{'|'.join(DATASETS)}}} YYYY-MM", file=sys.stderr)
         return 2
+    dataset, first_month = argv
     today = dt.datetime.now(dt.UTC).date()
     with httpx.Client(timeout=300, follow_redirects=True) as client:
-        failures = backfill(client, month_start(argv[0]), today)
+        failures = backfill(client, dataset, month_start(first_month), today)
     return 1 if failures else 0
 
 

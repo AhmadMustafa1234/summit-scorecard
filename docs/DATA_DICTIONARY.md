@@ -21,6 +21,10 @@
 
 - Grain: one file per (location, model, finished calendar month). Same wrapper as the daily files. Series are named `<variable>_previous_day<N>`, N = 1..7.
 
+`data/raw/open_meteo_historical/<location>/<model>/<YYYY-MM>.json.gz`, also written by `pipeline/backfill_open_meteo.py`.
+
+- Grain: same as above. Series are plain names (`temperature_2m`, `wind_speed_800hPa`, ...): surface variables plus temperature and wind at 850, 800 and 700 hPa, from the first hours of each model run.
+
 ## Reference files (hand-maintained)
 
 - `data/reference/locations.csv`: one row per summit. `location`, `lat`, `lon`, `summit_elevation_m`, `obs_station` (IEM id, blank if none yet), `obs_station_elevation_m`. Read by both the Python collectors and SQL.
@@ -50,12 +54,15 @@ Key: (`location`, `model`, `issued_at`, `level`, `variable`, `valid_at`). `issue
 ### stg_forecasts_open_meteo_previous_runs (backfill)
 Key: (`location`, `model`, `lead_days`, `level`, `variable`, `valid_at`). No issue time.
 
+### stg_forecasts_open_meteo_historical (backfill, about lead 0)
+Key: (`location`, `model`, `level`, `variable`, `valid_at`). No issue time and no lead. Used to compare vertical levels against observations.
+
 ### stg_forecasts_nws
 Key: (`location`, `issued_at`, `variable`, `valid_at`). `issued_at` = NWS updateTime. Intervals expanded to one row per hour. Variables: temperature, wind_speed, wind_gust, precipitation_probability.
 
 ### fct_forecasts
 All forecasts in one shape. Key: (`source`, `dataset`, `location`, `model`, `level`, `variable`, `issued_at`, `lead_days`, `valid_at`).
-- `source`: open_meteo or nws. `dataset`: previous_runs (backfill) or daily_pull.
+- `source`: open_meteo or nws. `dataset`: daily_pull, previous_runs (backfill at leads 1-7) or historical (backfill at about lead 0, all levels).
 - `lead_days`: for daily pulls, floor(lead_hours / 24). For the backfill, N from `previous_dayN`. These differ slightly in meaning, which is why `dataset` is kept.
 - Negative leads are dropped.
 

@@ -26,6 +26,7 @@ MODELS = [
     "staging/stg_observations.sql",
     "staging/stg_forecasts_open_meteo.sql",
     "staging/stg_forecasts_open_meteo_previous_runs.sql",
+    "staging/stg_forecasts_open_meteo_historical.sql",
     "staging/stg_forecasts_nws.sql",
     "marts/fct_forecasts.sql",
     "marts/fct_forecast_observation_pairs.sql",

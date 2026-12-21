@@ -56,6 +56,13 @@ def previous_runs_response(times, temperatures):
     }
 
 
+def historical_response(times, temperatures, winds_800hpa):
+    return {
+        "hourly_units": {"time": "iso8601", "temperature_2m": "°C", "wind_speed_800hPa": "km/h"},
+        "hourly": {"time": times, "temperature_2m": temperatures, "wind_speed_800hPa": winds_800hpa},
+    }
+
+
 @pytest.fixture
 def project(tmp_path, monkeypatch):
     """A minimal project with one file per source. Tests overwrite what they need.
@@ -80,6 +87,10 @@ def project(tmp_path, monkeypatch):
     write_gz(
         raw / "open_meteo_previous_runs/mount_washington/gfs_seamless/2026-11.json.gz",
         wrapped(previous_runs_response(["2026-11-01T00:00"], [1.0])),
+    )
+    write_gz(
+        raw / "open_meteo_historical/mount_washington/gfs_seamless/2026-11.json.gz",
+        wrapped(historical_response(["2026-11-01T00:00"], [1.0], [20.0])),
     )
     return tmp_path
 
@@ -239,3 +250,12 @@ def test_late_evening_utc_observation_counts_on_its_utc_day(project):
     )
     connection = build_in_memory()
     assert rows(connection, "select cast(observed_hour as date) from stg_observations") == [(dt.date(2026, 12, 21),)]
+
+
+def test_historical_rows_are_lead_zero_with_their_level(project):
+    connection = build_in_memory()
+    result = rows(
+        connection,
+        "select level, variable, lead_days, value from fct_forecasts where dataset = 'historical' order by level",
+    )
+    assert result == [("800hPa", "wind_speed", 0, 20.0), ("surface", "temperature", 0, 1.0)]

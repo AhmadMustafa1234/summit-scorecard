@@ -6,7 +6,7 @@ help:
 	@echo "make probe     Call every Phase 0 source for Mount Washington and save raw responses"
 	@echo "make collect   Save today's NWS and Open-Meteo forecasts for every location (needs NWS_CONTACT)"
 	@echo "make observations  Save finished days of summit observations from the last 7 days"
-	@echo "make backfill  Save past Open-Meteo forecasts (leads 1-7 days) for finished months since 2024-01"
+	@echo "make backfill  Save past Open-Meteo forecasts (previous runs and historical) for finished months since 2024-01"
 	@echo "make build     Rebuild data/warehouse.duckdb from raw files and run the SQL data tests"
 	@echo "make test      Run the tests"
 
@@ -20,7 +20,8 @@ observations:
 	uv run python -m pipeline.collect_observations
 
 backfill:
-	uv run python -m pipeline.backfill_open_meteo 2024-01
+	uv run python -m pipeline.backfill_open_meteo previous_runs 2024-01
+	uv run python -m pipeline.backfill_open_meteo historical 2024-01
 
 build:
 	uv run python -m pipeline.build_warehouse

@@ -90,3 +90,8 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 - What: ruff 0.17.8, sqlfluff 4.6.1 (DuckDB dialect), pre-commit 4.7.0, pytest 9.2.0. Versions are pinned in uv.lock. All MIT-licensed and widely used.
 - How: `.pre-commit-config.yaml` uses `repo: local` hooks that call `uv run`, so pre-commit downloads no hook code. CI (`checks.yml`) runs the same checks.
 - Config choices: ruff rules F, E, W, I, B, UP at 120 characters. sqlfluff excludes RF04 (domain words like `value` and `level` are clearer than workarounds) and CP02 (identifier case must match source JSON such as NWS `validTime`, which an auto-fix had lowercased).
+
+## 2026-12-21: Backfill Open-Meteo's historical forecast record to compare vertical levels
+
+- Alternatives: wait for months of daily pressure-level pulls; skip the level question until Phase 2.
+- Reason: early numbers show 10 m model wind about 48 km/h below Mount Washington's observed wind at every lead. The open question is whether free-air levels (800 or 700 hPa) represent the summit better. The historical record answers that now from about 3 years of data, at about lead 0, so it says which level to trust, not how good forecasts are days ahead. It's kept in its own `dataset` so it never mixes with lead-time scores. About 105 requests.

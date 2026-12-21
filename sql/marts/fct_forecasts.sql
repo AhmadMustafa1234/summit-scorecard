@@ -1,11 +1,13 @@
 -- Every forecast value from every source in one shape.
 -- Grain: one row per (source, dataset, location, model, level, variable,
---        issued_at, lead_days, valid_at). issued_at is NULL for the backfill.
+--        issued_at, lead_days, valid_at). issued_at is NULL for backfills.
 --
--- dataset separates the Open-Meteo backfill ("previous_runs", leads 1-7 days
--- from Open-Meteo's own run times) from our daily pulls ("daily_pull", leads
--- measured from when we fetched or NWS last updated). The two measure lead
--- time differently, so the scorecard keeps them apart.
+-- dataset says where a row came from, and the scorecard never mixes them:
+--   daily_pull     our daily collection; lead measured from when we fetched
+--                  (Open-Meteo) or NWS last updated
+--   previous_runs  Open-Meteo backfill, leads 1-7 days from its own run times
+--   historical     Open-Meteo backfill from the first hours of each run,
+--                  treated as lead 0; for comparing vertical levels
 --
 -- Values valid before the issue time (negative leads) are dropped: they are
 -- hindcasts, not forecasts.
@@ -38,6 +40,21 @@ select
     valid_at,
     value
 from stg_forecasts_open_meteo_previous_runs
+
+union all
+
+select
+    'open_meteo' as source,
+    'historical' as dataset,
+    location,
+    model,
+    level,
+    variable,
+    null as issued_at,
+    0 as lead_days,
+    valid_at,
+    value
+from stg_forecasts_open_meteo_historical
 
 union all
 

@@ -11,3 +11,9 @@ select distinct
     series_name
 from stg_forecasts_open_meteo_previous_runs
 where variable is null or level is null or lead_days is null
+union all
+select distinct
+    'historical' as dataset,
+    series_name
+from stg_forecasts_open_meteo_historical
+where variable is null or level is null
