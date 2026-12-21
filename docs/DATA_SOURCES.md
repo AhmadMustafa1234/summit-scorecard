@@ -104,7 +104,7 @@ What this means, honestly:
 - SNOTEL stations near both peaks (e.g. Wells Creek, Paradise) are mid-elevation, and the search did not confirm that any have wind sensors. They are a weak fallback for wind.
 
 Ways to get the data:
-1. **NWAC API:** by request to forecasters@nwac.us. A draft email is in `docs/drafts/nwac_api_request.md` for Ahmad to send. Status: **not requested**.
+1. **NWAC API:** by request to forecasters@nwac.us. Status: **requested 2026-12-21**, awaiting reply.
 2. **NWAC portal CSV downloads:** allowed for manual backfill, by year and station. NWAC asks that the portal not be scraped. Status: **unverified**. Next step: Ahmad downloads one Camp Muir season by hand so we can see the columns.
 3. **Synoptic Data (MesoWest):** account created 2026-12-21 with Ahmad's Drexel address as a **Weather API trial**. The token lives in the `SYNOPTIC_TOKEN` env var and is never committed. Verified by calls on 2026-12-21:
    - NWAC stations are served (network id 37): MU101 Camp Muir 10,110 ft, SUN69 Sunrise Upper 6,880 ft, PVC54 Paradise 5,400 ft, PVW54 Paradise Wind 5,380 ft, MTB50 Pan Dome 5,020 ft, MTB42 Heather Meadows 4,210 ft. Camp Muir's record starts 2006-10-07.

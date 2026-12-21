@@ -69,4 +69,3 @@ Details and evidence: `docs/DATA_SOURCES.md`. Any page that shows the data must 
 - `docs/DATA_SOURCES.md`: every source, with evidence
 - `docs/DATA_DICTIONARY.md`: raw files, tables, columns and data tests
 - `docs/SQL_WALKTHROUGH.md`: guided reading of the SQL models, with questions
-- `docs/drafts/`: emails for Ahmad to send (NWAC, Mount Washington Observatory)

@@ -46,7 +46,7 @@ What happened overnight, in order. Every item is committed and pushed.
 4. **Quality tooling:** ruff, sqlfluff and pre-commit. CI (`checks.yml`) runs lint and tests on every push.
 5. **Anthropic `frontend-design` skill**, installed at project level after reading both files. No plugins installed (reasons in DECISIONS.md).
 6. **Cascades data-gate research:** Camp Muir is the only high station, and Baker has none (`docs/DATA_SOURCES.md`).
-7. **Email drafts** for you to send: `docs/drafts/nwac_api_request.md` and `docs/drafts/mwobs_data_request.md`.
+7. **Data requests** drafted for NWAC and the Mount Washington Observatory (sent by Ahmad on 2026-12-21; drafts kept outside the repo).
 8. **Second backfill:** Open-Meteo's "historical forecast" record with 850/800/700 hPa levels. Complete: 105 files, committed. Result: free-air wind halves summit wind error (table below).
 9. **Collect workflow hardened:** it rebases and retries the push, and uploads each run's new files as a 30-day artifact.
 
