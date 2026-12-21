@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-20 (session 1)_
+_Last updated: 2026-12-21 (session 1, continued)_
 
 ## Current phase
 
@@ -14,6 +14,8 @@ Phase 0: feasibility spike and setup. Data gate deadline: **2027-01-31**.
 - `uv` and `gh` installed with Homebrew. Bare uv project pinned to Python 3.12 (`uv run python --version` → 3.12.16).
 - NWS User-Agent now reads its contact from the `NWS_CONTACT` env var. The script refuses to run without it.
 - Private GitHub repo created: github.com/AhmadMustafa1234/summit-scorecard (branch `master`).
+- Daily collector `pipeline/collect_forecasts.py`, for NWS and Open-Meteo at Washington, Baker and Rainier. 9 tests pass. A live run on 2026-12-21 saved all 6 files (76 KB) to a scratch folder, not the repo.
+- Workflows: `collect.yml` (daily at 12:15 UTC, plus a manual trigger) and `tests.yml` (on push).
 
 ## Early evidence (8 hours of data, not a finding yet)
 
@@ -35,15 +37,16 @@ Nothing half-done.
 
 ## Next 3 tasks
 
-1. Write a first daily collector that saves the NWS gridpoint JSON and the Open-Meteo pressure-level and surface forecasts as dated raw files. Both are unrecoverable if missed, so this comes before everything else.
-2. Decide where collected data lives durably, with size math (raw NWS gridpoint is about 255 KB per pull), and schedule the collector on GitHub Actions.
+1. Confirm the first scheduled run succeeds on GitHub (needs the `NWS_CONTACT` repo secret), then watch for 7 straight unattended days with no duplicates (the Phase 1 done bar).
+2. Observation ingestion: daily KMWN pull from IEM, in the same raw-file style.
 3. Check IEM KMWN history depth, Open-Meteo's exact backfill start date and its terms and rate limits, and which pressure levels each model provides.
 
 Also in Phase 0, still to do: draft the NWAC and Mount Washington Observatory emails, start Cascades station research for the data gate, install the quality tooling (ruff, sqlfluff, pytest, pre-commit), the job-posting stack check (Ahmad), and a public deploy by week 3.
 
 ## Open questions for Ahmad
 
-- None open right now.
+- `NWS_CONTACT` repo secret: Ahmad to set it (`gh secret set NWS_CONTACT --body "$NWS_CONTACT"`). Until then the daily run fails for NWS but still saves Open-Meteo.
+- Exercise still open: the primary key for a staging table built from the NWS gridpoint `temperature.values`.
 
 ## 5 hrs/week mode (from 2027-03-26 if needed)
 

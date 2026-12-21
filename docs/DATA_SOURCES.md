@@ -47,6 +47,32 @@ Evidence for each claim is a file in `data/raw/phase0/`, produced by `make probe
 - History depth: **unknown**, not tested yet.
 - Status: **verified** for recent data.
 
+## Open-Meteo Forecast API (live, used by the daily collector)
+
+- Endpoint: `https://api.open-meteo.com/v1/forecast`. Same terms as Previous Runs.
+- Checked 2026-12-21 for all three summits (GFS, ECMWF IFS 0.25°, GEM): 192 hourly steps (8 days) per pull. Surface variables plus temperature, wind speed and geopotential height at 850, 800, 700 and 600 hPa.
+- `ecmwf_ifs025` returns null for every 800 hPa variable. It has 850 and 700 hPa but no 800.
+- Grid points and elevations returned:
+
+| Location | Requested | Grid point returned | Elevation |
+|---|---|---|---|
+| Mount Washington | 44.2706, -71.3033 | 44.2719, -71.3315 | 1908 m |
+| Mount Baker | 48.7767, -121.8144 | 48.7635, -121.8118 | 3258 m |
+| Mount Rainier | 46.8529, -121.7604 | 46.8407, -121.7767 | 4380 m |
+
+- The response has no model run time. The collector records `fetched_at_utc` instead, so the issue time is approximate.
+- Status: **verified**.
+
+## NWS grid cells for all three summits
+
+| Location | Office, grid cell | Grid cell elevation | Summit / station elevation | Gap |
+|---|---|---|---|---|
+| Mount Washington | GYX 33,80 | 1722 m | KMWN 1909 m | 187 m |
+| Mount Baker | SEW 152,120 | 3070 m | summit about 3286 m | about 216 m |
+| Mount Rainier | SEW 136,29 | 3890 m | summit about 4392 m | about 502 m |
+
+Baker and Rainier summit elevations are commonly published figures, not values we measured.
+
 ## Not yet checked
 
 - NWAC telemetry (Mount Baker and Rainier stations). Needs the access email first.

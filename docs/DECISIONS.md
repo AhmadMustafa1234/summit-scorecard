@@ -26,3 +26,24 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 
 - Alternatives: hardcode the email in the script.
 - Reason: keeps a personal email out of a repo that may go public. In GitHub Actions it will come from a repo secret.
+
+## 2026-12-21: Store collected raw files as gzipped JSON committed to the repo
+
+- Alternatives: object storage free tier (Cloudflare R2), MotherDuck free tier, GitHub Actions artifacts.
+- Size math, measured 2026-12-21: one day for 3 summits is about 76 KB gzipped (NWS about 27 KB, Open-Meteo about 45 KB). About 365 × 76 KB ≈ 28 MB a year. Gzipped files don't shrink further in git, so the repo grows by roughly that much each year. GitHub's soft limit is 1 GB.
+- Reason: free, no keys or accounts, and every raw file is versioned next to the code. Artifacts expire after 90 days, so they're ruled out. Revisit if we add many locations or a second daily pull.
+
+## 2026-12-21: Collect Baker and Rainier forecasts now, before their observations are sorted out
+
+- Alternatives: Mount Washington only until the Cascades data gate passes.
+- Reason: forecasts can't be recovered later, and adding a location costs about 25 KB a day. If the gate fails, we delete them.
+
+## 2026-12-21: One daily pull at 12:15 UTC, keyed by UTC date, first pull of the day wins
+
+- Alternatives: several pulls a day; overwrite on rerun.
+- Reason: lead times in whole days need one consistent pull a day. 12:15 UTC is after the 06Z model runs are usually published. Skipping existing files makes reruns safe (no duplicates) and means a manual rerun never replaces the scheduled pull.
+
+## 2026-12-21: Tests don't gate the daily collection
+
+- Alternatives: run pytest before collecting in the same workflow.
+- Reason: a broken test must not cost a day of unrecoverable data. Tests run in their own workflow on every code push.

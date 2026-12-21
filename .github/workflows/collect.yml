@@ -1,0 +1,49 @@
+# Daily forecast collection. NWS and live pressure-level forecasts can't be
+# backfilled, so a missed day is lost for good. GitHub emails the repo owner
+# when a scheduled run fails.
+name: collect forecasts
+
+on:
+  schedule:
+    - cron: "15 12 * * *"  # 12:15 UTC daily; GitHub may start it a little late
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: collect
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - run: uv sync --locked
+
+      # Save whatever succeeded even if one source failed, then fail the run.
+      - name: Collect
+        id: collect
+        env:
+          NWS_CONTACT: ${{ secrets.NWS_CONTACT }}
+        run: |
+          set +e
+          uv run python -m pipeline.collect_forecasts
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Commit new raw files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/raw
+          if git diff --cached --quiet; then
+            echo "Nothing new to commit"
+          else
+            git commit -m "data: forecasts for $(date -u +%F)"
+            git push
+          fi
+
+      - name: Fail if any source failed
+        if: steps.collect.outputs.exit_code != '0'
+        run: exit 1
