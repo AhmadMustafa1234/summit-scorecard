@@ -31,6 +31,9 @@ MODELS = [
     "marts/fct_forecasts.sql",
     "marts/fct_forecast_observation_pairs.sql",
     "marts/mart_scorecard.sql",
+    "marts/fct_matched_errors.sql",
+    "marts/mart_matched_scores.sql",
+    "marts/mart_matched_differences.sql",
 ]
 
 
@@ -61,7 +64,14 @@ def main() -> int:
     DEFAULT_DATABASE.unlink(missing_ok=True)
     with connect(DEFAULT_DATABASE) as connection:
         build(connection)
-        for table in ["stg_observations", "fct_forecasts", "fct_forecast_observation_pairs", "mart_scorecard"]:
+        for table in [
+            "stg_observations",
+            "fct_forecasts",
+            "fct_forecast_observation_pairs",
+            "mart_scorecard",
+            "fct_matched_errors",
+            "mart_matched_differences",
+        ]:
             count = connection.execute(f"select count(*) from {table}").fetchone()[0]
             print(f"built  {table}: {count:,} rows")
         failures = run_data_tests(connection)

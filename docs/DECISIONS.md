@@ -101,3 +101,13 @@ Newest at the bottom. Format: date, decision, alternatives considered, reason.
 - Alternatives: run it daily on Ahmad's Mac; push to a second private GitHub repo; commit to this repo.
 - Reason: Synoptic's terms forbid redistributing its data, and this repo may go public, so raw files can't go in git (they're git-ignored). Camp Muir only matters if Synoptic grants Open Access or NWAC answers, and either would include history covering these days anyway. If both say no, publishing Camp Muir results is probably not allowed. The trial ends around 2027-01-04, and Camp Muir's wind sensor reads zero right now. So a daily pull until then adds almost nothing. Ahmad asked "why collect data we then can't use?", and that holds.
 - Kept: `pipeline/collect_synoptic.py` with tests, ready to schedule once access is settled, and 2026-12-15..20 for 4 stations on Ahmad's Mac (internal use, for designing the staging model).
+
+## 2026-12-21: Compare candidates on matched hours, with a week-block bootstrap in SQL
+
+- What: `fct_matched_errors`, `mart_matched_scores`, `mart_matched_differences`. Models are compared at each lead (previous-runs backfill), levels within each model (historical record).
+- Matched hours: each candidate is scored only on hours every candidate in its group covers, so no model is rewarded or punished for missing a hard stretch.
+- Resampling unit: calendar weeks, not hours or days. Forecast errors persist for days (one stuck pattern fools every run for a while), so resampling smaller pieces treats correlated hours as independent and makes intervals too narrow. STATUS had said "day-level"; weeks are the more honest choice. Remaining limit: weeks next to each other are still somewhat correlated.
+- Paired: the difference is computed hour by hour on the same hours, so shared weather noise cancels. That is why the intervals are tight.
+- In SQL, not Python: the warehouse stays the single place results come from, and no numpy/pandas dependency is added. Draws use `hash()`, so rebuilds give identical numbers. This was checked, and one interval was recomputed independently in plain Python (ECMWF minus GFS wind, lead 3: SQL -1.12 to -0.77, Python -1.12 to -0.76).
+- 1,000 resamples; the build went from about 5 s to about 7.5 s.
+- Caveat: 72 intervals at 95% means a few borderline calls could be luck. Only results with wide margins should be stated as findings.

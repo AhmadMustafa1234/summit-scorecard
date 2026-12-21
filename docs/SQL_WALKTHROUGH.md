@@ -61,6 +61,13 @@ New ideas: aggregation with `count(distinct ...)`, `avg`, `sqrt`.
 - Why is `n_days` a more honest sample size than `n_pairs`?
 - Exercise: for Mount Washington wind at lead day 3, which model has the lowest MAE? Write the query yourself.
 
+### 6b. `fct_matched_errors.sql`, `mart_matched_scores.sql`, `mart_matched_differences.sql`
+New ideas: `having` to keep only hours every candidate covers, `semi join`, a self-join to pair candidates, window functions (`rank`, `dense_rank`, `min() over`), and a bootstrap written in SQL.
+- Why can't you compare two models' MAEs straight from `mart_scorecard`? (Hint: ECMWF's backfill starts 2024-02-04.)
+- The bootstrap resamples whole weeks. What would go wrong with resampling single hours? Would the interval get wider or narrower, and why is that dishonest?
+- Why `hash(group, replicate, draw) % n_weeks` and not `random()`?
+- Exercise: `tests/test_matched_comparison.py::test_interval_comes_from_resampling_weeks_not_hours` expects `ci_low` to be exactly 0. Explain why before you run it.
+
 ### 7. `sql/tests/*.sql`
 - Each test returns the bad rows. Why is that easier to work with than returning true or false?
 - Break one on purpose: add a duplicate line to a raw observation file in a scratch copy and watch `unique_observation_keys` fail. (Don't commit it.)

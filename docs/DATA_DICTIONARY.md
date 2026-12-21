@@ -74,6 +74,22 @@ Key: (`source`, `dataset`, `model`, `location`, `variable`, `level`, `lead_days`
 - `n_pairs` (hours), `n_days` (distinct UTC days, the more honest sample size), `first_day`, `last_day`.
 - `bias` (mean error), `mae`, `rmse`, in standard units, rounded to 0.01.
 
+### fct_matched_errors
+Key: (`comparison`, `location`, `variable`, `lead_days`, `held_fixed`, `candidate`, `valid_at`). Errors kept only for hours that every candidate in the group covers.
+- `comparison = 'models'`: `candidate` is a model, `held_fixed` is the level (`surface`). Previous-runs backfill, leads 1-7.
+- `comparison = 'levels'`: `candidate` is a level, `held_fixed` is the model. Historical record, lead 0.
+- `error` is forecast - observed. Temperature and wind speed only; gusts are excluded (ECMWF has none, and METAR gusts exist only in gusty hours).
+
+### mart_matched_scores
+Key: (`comparison`, `location`, `variable`, `lead_days`, `held_fixed`, `candidate`).
+- `n_hours`, `n_days`, `first_day`, `last_day`, `bias`, `mae`, `rmse` on the matched hours, and `mae_rank` (1 = lowest MAE in the group).
+
+### mart_matched_differences
+Key: (`comparison`, `location`, `variable`, `lead_days`, `held_fixed`, `candidate_a`, `candidate_b`), with `candidate_a` < `candidate_b` alphabetically.
+- `mae_a`, `mae_b`, `mae_difference` (= a - b; negative means A is better), `n_hours`, `n_weeks`.
+- `ci_low`, `ci_high`: 95% week-block bootstrap interval for `mae_difference` (1,000 resamples, deterministic via `hash()`).
+- `better`: the lower-MAE candidate when the interval excludes 0; null means too close to call.
+
 ## Data tests (`sql/tests/`, run by `make build`)
 
 Each returns the rows breaking a rule. Zero rows = pass.

@@ -1,10 +1,31 @@
 # Status
 
-_Last updated: 2026-12-21, early morning UTC (overnight session)_
+_Last updated: 2026-12-21, afternoon session_
 
 ## Current phase
 
 Phase 0 (feasibility) is mostly done. Phase 1 (collectors) is running, and the first Phase 2 pieces (warehouse, scorecard) exist. Data gate deadline: **2027-01-31**.
+
+## Latest (2026-12-21, afternoon session)
+
+1. **Synoptic:** trial verified. It serves NWAC's Camp Muir, Sunrise, Paradise Wind and Pan Dome. A collector is built and tested but **not scheduled**: the terms forbid redistributing raw data, and you asked why collect what we can't use (DECISIONS). Raw files are git-ignored.
+2. **Matched-hours comparison built** (`fct_matched_errors`, `mart_matched_scores`, `mart_matched_differences`): models and levels scored on identical hours, with 95% week-block bootstrap intervals. Validated: rebuilds are identical, and one interval was recomputed independently in Python and matched. Results below.
+3. Tests: 47 pass. Build about 7.5 s.
+
+### Matched-hours results (Mount Washington, 2024-01 to 2026-11, about 147-153 weeks per comparison)
+
+Only differences whose 95% interval clearly excludes zero are listed as findings.
+
+**Which model, by lead (10 m wind and 2 m temperature, previous-runs backfill):**
+- **Lead 1 day: GFS is clearly best** for both. Temperature MAE 1.86 °C vs GEM 2.51 and ECMWF 2.75. Wind 36.2 km/h vs 44.3 and 46.8.
+- **Leads 2-7: GFS drops from best to worst for temperature** (by 0.3-0.6 °C). ECMWF and GEM are statistically tied at leads 3-6, and ECMWF is ahead at lead 7 (by 0.15 °C, interval -0.27 to -0.03, borderline).
+- **Leads 2-7 wind: ECMWF best**, about 0.9 km/h better than GFS and about 4 km/h better than GEM. These gaps are real but tiny next to the 35-50 km/h low bias every model has at 10 m.
+- The GFS lead-1 advantage and its jump at lead 2 are consistent with a high-resolution model blended into `gfs_seamless` at short range. **Unverified**: check Open-Meteo's seamless documentation.
+
+**Which level, within each model (historical record, about lead 0):**
+- **Wind: free-air beats 10 m by 19-29 km/h in every model** (intervals all far from 0). That's the strongest result so far.
+- GFS: 800 hPa best (18.0), narrowly ahead of 700 hPa (by 0.6, interval 0.08 to 1.2, borderline). GEM: 700 and 800 hPa tied at 16.05 (different series, checked). ECMWF: 700 hPa (18.0) beats 850 hPa (19.9). ECMWF has no 800 hPa.
+- Temperature: surface is best for GFS (1.73 °C) and ECMWF (2.78). For GEM, 800 hPa (1.95) beats surface (2.46).
 
 ## Read this first (Ahmad, morning of 2026-12-21)
 
@@ -53,7 +74,7 @@ Mean absolute error (n_days) at lead days 1 / 3 / 5 / 7:
 - **Wind error is almost all bias.** Every model's 10 m wind is 35-51 km/h below observed at every lead, and MAE ≈ |bias|. The models aren't so much wrong about the weather as about which air they describe. Next step: does 800 or 700 hPa wind fit better? (historical backfill)
 - Temperature is 1-2 °C too cold for every model. ECMWF degrades slowest with lead. GFS is best at day 1.
 - GFS and GEM both jump between lead 1 and later leads, and ECMWF doesn't. That fits a high-resolution North American model being blended in at short leads. **Unverified.**
-- **Caveat:** each model's numbers cover slightly different hours (ECMWF starts 2024-02-04, gusts are reported only in gusty hours). A fair head-to-head needs matched hours, which is a Phase 2 task.
+- **Caveat:** each model's numbers here cover slightly different hours. The matched-hours results above replace them for head-to-head comparisons.
 
 ## In progress
 
@@ -61,7 +82,7 @@ Nothing half-done. Both backfills finished, and `make build` passes all data tes
 
 ## Next 3 tasks
 
-1. Matched-hours comparison: score models and levels only on hours they all cover, with day-level bootstrap intervals, so differences in the tables above can be trusted or dismissed (Phase 2).
+1. Out-of-sample bias correction: wind error is almost all bias, so learn each model's and level's mean error on 2024 and score the corrected forecasts on 2025-26. This shows how good a simply corrected forecast can be, and whether 10 m wind is usable after correction (Phase 2).
 2. Watch the first scheduled runs (2026-12-22 onward) for 7 clean days.
 3. Cascades data gate (due 2027-01-31): wait for replies from NWAC, Synoptic (Open Access) and MWOBS, all emailed 2026-12-21. Meanwhile Ahmad downloads one Camp Muir season CSV by hand from the NWAC portal so we can see its columns. If no reply by about 2027-01-10, follow up.
 
